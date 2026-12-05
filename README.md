@@ -24,8 +24,6 @@ before releasing their C allocation. ImageIO decodes PNG and JPEG data.
 
 To refresh the vendored library on macOS, run `Scripts/update-clib.sh ../snnote-lib` with a clean upstream checkout.
 The script replaces the complete target and records the upstream revision in `VERSION` and `COMMIT`.
-This checkout also rejects signed format versions and skips footer annotations with absent block addresses.
-Preserve those fixes when refreshing from an upstream revision that predates them.
 The upstream MIT licence and copyright notice ship in the source target and the framework bundle.
 
 ## Design
