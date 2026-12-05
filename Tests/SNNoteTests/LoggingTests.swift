@@ -61,4 +61,31 @@ struct LoggingTests {
         _ = try Corpus.notebook("turkish-a6x-20230015-handwriting-erase.note")
         #expect(lines.withLock { $0 }.allSatisfy { !$0.contains("çıktım") })
     }
+
+    @Test func releasingASinkCanReenterLogging() {
+        for replace in [true, false] {
+            let released = DispatchSemaphore(value: 0)
+            SNNoteLog.install { [owner = LogOwner(released)] _, _ in withExtendedLifetime(owner) {} }
+            if replace {
+                SNNoteLog.install { _, _ in }
+            } else {
+                SNNoteLog.silence()
+            }
+            // A parsing thread may briefly hold the last reference to the old callback.
+            #expect(released.wait(timeout: .now() + 5) == .success)
+        }
+    }
+}
+
+private final class LogOwner: Sendable {
+    let released: DispatchSemaphore
+
+    init(_ released: DispatchSemaphore) {
+        self.released = released
+    }
+
+    deinit {
+        SNNoteLog.silence()
+        released.signal()
+    }
 }

@@ -77,15 +77,24 @@ public struct SNPage: Sendable, Hashable {
     /// The codes are read through `palette`, the one the file's format version
     /// writes them in unless another is given.
     public func raster(palette: SNPalette? = nil, includeBackground: Bool = true) throws -> SNRaster {
-        let width = Int(size.width)
-        let height = Int(size.height)
-        var page = SNRaster(width: width, height: height)
+        guard let width = Int(exactly: size.width.rounded(.towardZero)),
+              let height = Int(exactly: size.height.rounded(.towardZero)),
+              !width.multipliedReportingOverflow(by: height).overflow else {
+            throw SNParseError.malformed("page dimensions exceed the raster size range")
+        }
+
+        var page: SNRaster?
         for layer in layers.reversed() where layer.isVisible {
             guard let bitmap = layer.bitmap else { continue }
             if layer.name == .background, !includeBackground { continue }
-            page = try bitmap.raster(width: width, height: height, palette: palette ?? self.palette).over(page)
+            let raster = try bitmap.raster(width: width, height: height, palette: palette ?? self.palette)
+            if page == nil {
+                page = raster
+            } else {
+                try page?.overlay(raster)
+            }
         }
-        return page.flattened()
+        return (page ?? SNRaster(width: width, height: height)).flattened()
     }
 }
 

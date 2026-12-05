@@ -69,34 +69,39 @@ public struct SNRaster: Sendable, Hashable {
     /// the next, the template at the bottom — and the stored codes leave no
     /// room for anything subtler: a marker's grey is already the grey it shows.
     public func over(_ below: SNRaster) throws -> SNRaster {
-        guard width == below.width, height == below.height else {
-            throw SNParseError.malformed("layers differ in size: \(width)×\(height) over \(below.width)×\(below.height)")
+        var result = below
+        try result.overlay(self)
+        return result
+    }
+
+    mutating func overlay(_ top: SNRaster) throws {
+        guard width == top.width, height == top.height else {
+            throw SNParseError.malformed("layers differ in size: \(top.width)×\(top.height) over \(width)×\(height)")
         }
-        var outGray = below.gray
-        var outAlpha = below.alpha
-        gray.withUnsafeBufferPointer { gray in
-            alpha.withUnsafeBufferPointer { alpha in
-                outGray.withUnsafeMutableBufferPointer { outGray in
-                    outAlpha.withUnsafeMutableBufferPointer { outAlpha in
-                        for index in 0..<gray.count {
-                            let a = Int(alpha[index])
+
+        top.gray.withUnsafeBufferPointer { srcGray in
+            top.alpha.withUnsafeBufferPointer { srcAlpha in
+                gray.withUnsafeMutableBufferPointer { dstGray in
+                    alpha.withUnsafeMutableBufferPointer { dstAlpha in
+                        for index in srcGray.indices {
+                            let a = Int(srcAlpha[index])
                             if a == 255 {
-                                outGray[index] = gray[index]
-                                outAlpha[index] = 255
+                                dstGray[index] = srcGray[index]
+                                dstAlpha[index] = 255
                             } else if a > 0 {
-                                let b = Int(outAlpha[index])
-                                let covered = a + b * (255 - a) / 255
-                                let mixed = (Int(gray[index]) * a + Int(outGray[index]) * b * (255 - a) / 255)
-                                    / max(covered, 1)
-                                outGray[index] = UInt8(clamping: mixed)
-                                outAlpha[index] = UInt8(clamping: covered)
+                                // Keep both coverage weights at the same scale until the final division.
+                                let front = a * 255
+                                let back = Int(dstAlpha[index]) * (255 - a)
+                                let weight = front + back
+                                dstGray[index] = UInt8((Int(srcGray[index]) * front + Int(dstGray[index]) * back)
+                                    / weight)
+                                dstAlpha[index] = UInt8((weight + 127) / 255)
                             }
                         }
                     }
                 }
             }
         }
-        return SNRaster(checked: width, height: height, gray: outGray, alpha: outAlpha)
     }
 
     /// The raster on paper: every uncovered pixel white, every partly covered
@@ -122,10 +127,11 @@ public struct SNRaster: Sendable, Hashable {
     /// A greyscale `CGImage` of the raster, with its coverage as alpha.
     public func cgImage() -> CGImage? {
         guard width > 0, height > 0 else { return nil }
-        var interleaved = [UInt8](repeating: 0, count: gray.count * 2)
+        var interleaved = Data(count: gray.count * 2)
         gray.withUnsafeBufferPointer { gray in
             alpha.withUnsafeBufferPointer { alpha in
-                interleaved.withUnsafeMutableBufferPointer { out in
+                interleaved.withUnsafeMutableBytes { buffer in
+                    let out = buffer.bindMemory(to: UInt8.self)
                     for index in 0..<gray.count {
                         // Premultiplied, as CoreGraphics wants a grey-alpha
                         // image to be.
@@ -135,7 +141,7 @@ public struct SNRaster: Sendable, Hashable {
                 }
             }
         }
-        guard let provider = CGDataProvider(data: Data(interleaved) as CFData) else { return nil }
+        guard let provider = CGDataProvider(data: interleaved as CFData) else { return nil }
         return CGImage(
             width: width,
             height: height,
@@ -172,17 +178,23 @@ public struct SNRaster: Sendable, Hashable {
     /// The size is checked before a pixel is allocated: a PNG's header is the
     /// file's word, and believed it can ask for gigabytes.
     init(image data: Data, width: Int, height: Int) throws {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+              let image = CGImageSourceCreateImageAtIndex(source, 0, options)
         else {
             throw SNParseError.malformed("image bitmap does not decode")
         }
+        let format = switch CGImageSourceGetType(source) as String? {
+        case "public.jpeg": "JPEG"
+        case "public.png": "PNG"
+        default: "image"
+        }
         guard image.width == width, image.height == height else {
-            throw SNParseError.malformed("PNG bitmap is \(image.width)×\(image.height), the sheet is \(width)×\(height)")
+            throw SNParseError.malformed("\(format) bitmap is \(image.width)×\(image.height), the sheet is \(width)×\(height)")
         }
         let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
-        guard !overflow, pixels <= Int.max / 4 else { throw SNParseError.malformed("PNG bitmap is too large") }
-        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        guard !overflow, pixels <= Int.max / 4 else { throw SNParseError.malformed("\(format) bitmap is too large") }
+        var rgba = [UInt8](repeating: 0, count: pixels * 4)
         let drawn: Bool = rgba.withUnsafeMutableBytes { buffer in
             guard let context = CGContext(
                 data: buffer.baseAddress,
@@ -196,10 +208,10 @@ public struct SNRaster: Sendable, Hashable {
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
-        guard drawn else { throw SNParseError.malformed("PNG bitmap does not decode") }
-        var gray = [UInt8](repeating: 255, count: width * height)
-        var alpha = [UInt8](repeating: 0, count: width * height)
-        for index in 0..<(width * height) {
+        guard drawn else { throw SNParseError.malformed("\(format) bitmap does not decode") }
+        var gray = [UInt8](repeating: 255, count: pixels)
+        var alpha = [UInt8](repeating: 0, count: pixels)
+        for index in 0..<pixels {
             let a = Int(rgba[index * 4 + 3])
             alpha[index] = UInt8(a)
             guard a > 0 else { continue }

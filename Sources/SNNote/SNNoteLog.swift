@@ -45,22 +45,30 @@ public enum SNNoteLog {
     /// Name the sink for this process. Once, at its start, from the
     /// composition root; a later call replaces the earlier one.
     public static func install(_ sink: @escaping Sink) {
-        installed.withLock {
-            $0 = sink
-            sn_log_install({ level, message, _ in
-                guard let message, let sink = SNNoteLog.installed.withLock({ $0 }) else { return }
-                sink(level == SN_LOG_ERROR ? .error : .debug, String(cString: message))
-            }, nil)
-        }
+        replaceSink(with: sink)
     }
 
     /// Go back to silence. For a test that installed a sink and must not leave
     /// it behind for the next one.
     public static func silence() {
-        installed.withLock {
-            sn_log_silence()
-            $0 = nil
+        replaceSink(with: nil)
+    }
+
+    private static func replaceSink(with sink: Sink?) {
+        var previous = sink
+        installed.withLock { current in
+            swap(&current, &previous)
+            if current == nil {
+                sn_log_silence()
+            } else {
+                sn_log_install({ level, message, _ in
+                    guard let message, let sink = SNNoteLog.installed.withLock({ $0 }) else { return }
+                    sink(level == SN_LOG_ERROR ? .error : .debug, String(cString: message))
+                }, nil)
+            }
         }
+        // Releasing a captured object can call back into logging from its deinitializer.
+        withExtendedLifetime(previous) {}
     }
 
     private static let installed = Mutex<Sink?>(nil)
