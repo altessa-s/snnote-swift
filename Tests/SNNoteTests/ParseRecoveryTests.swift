@@ -22,6 +22,16 @@ import Testing
     #expect(throws: SNParseError.unsupportedFormat("")) { try SNParser.parse(Data()) }
 }
 
+@Test(arguments: ["+0230015", "-0230015"])
+func aVersionContainsOnlyDecimalDigits(version: String) {
+    let signature = "noteSN_FILE_VER_" + version
+    var builder = NoteBuilder(signature: signature)
+    let header = builder.append(tags: [("APPLY_EQUIPMENT", "N6")])
+    let file = builder.finish(footer: [("FILE_FEATURE", String(header))])
+
+    #expect(throws: SNParseError.unsupportedFormat(signature)) { try SNParser.parse(file) }
+}
+
 @Test func aFooterAddressOutsideTheFileIsAnError() {
     var file = NoteBuilder.onePage(strokeLog: nil)
     file.replaceSubrange((file.count - 4)..<file.count, with: le32(UInt32(file.count + 100)))
@@ -212,4 +222,19 @@ private struct SplitMix64 {
     #expect(SNKeyword(pageNumber: 2, rect: .zero, originalRect: .zero, text: "tag").text == "tag")
     #expect(SNTextBox(id: 1, rect: .zero, text: "box").text == "box")
     #expect(SNHighlight(pageNumber: 1, kind: 1, rects: []).kind == 1)
+}
+
+@Test func missingAnnotationAddressesDoNotCreateAnnotations() throws {
+    var builder = NoteBuilder()
+    let header = builder.append(tags: [("APPLY_EQUIPMENT", "N6")])
+    let title = builder.append(tags: [("TITLELEVEL", "2")])
+    let file = builder.finish(footer: [
+        ("FILE_FEATURE", String(header)), ("TITLE_0001", "0"), ("KEYWORD_0001", "none"),
+        ("LINKO_0001", ""), ("TITLE_0002", String(title)),
+    ])
+    let notebook = try SNParser.parse(file)
+
+    #expect(notebook.titles.map(\.pageNumber) == [2])
+    #expect(notebook.keywords.isEmpty)
+    #expect(notebook.links.isEmpty)
 }

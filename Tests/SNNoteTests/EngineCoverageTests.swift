@@ -165,3 +165,26 @@ private func jpeg(width: Int, height: Int) throws -> Data {
     #expect(links[0].targetPageNumber == 1)
     #expect(links[2].targetPageNumber == nil)
 }
+
+@Test func aJPEGSizeMismatchIdentifiesTheImage() throws {
+    let bitmap = try SNBitmap(encoding: .jpeg, data: jpeg(width: 8, height: 6))
+    #expect(throws: SNParseError.malformed("JPEG bitmap is 8×6, the sheet is 6×8")) {
+        try bitmap.raster(width: 6, height: 8)
+    }
+}
+
+@Test(arguments: ["nan", "1e999", "0x1p3"])
+func rebuildingATextBoxKeepsTheParsedGeometry(invalid: String) throws {
+    var fields = Array(repeating: "none", count: 11)
+    fields[4] = "\(invalid),1,2,3"
+    fields[10] = invalid
+    let record = NoteBuilder.strokeRecord(style: 5_000_000, fields: fields)
+    let page = try #require(try SNParser.parse(NoteBuilder.onePage(strokeLog: NoteBuilder.strokeLog([record])))
+        .pages.first)
+    let stroke = try #require(page.strokes.first)
+    let rebuilt = try #require(SNTextBox(stroke: stroke))
+
+    #expect(rebuilt.rect == stroke.bounds)
+    #expect(rebuilt.fontSize == nil)
+    #expect(page.textBoxes == [rebuilt])
+}

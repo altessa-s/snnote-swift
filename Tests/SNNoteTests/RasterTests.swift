@@ -74,3 +74,23 @@ import Testing
     #expect(SNRaster(width: 0, height: 0).cgImage() == nil)
     #expect(SNRaster(width: 0, height: 0).pngData() == nil)
 }
+
+@Test func partialCoveragePreservesTheWeightedGray() throws {
+    let top = try #require(SNRaster(width: 3, height: 1, gray: [120, 0, 255], alpha: [1, 1, 1]))
+    let below = try #require(SNRaster(width: 3, height: 1, gray: [120, 200, 0], alpha: [1, 1, 1]))
+    let stacked = try top.over(below)
+
+    #expect(stacked.gray == [120, 99, 127])
+    #expect(stacked.alpha == [2, 2, 2])
+}
+
+@Test func unrepresentablePageSizesThrow() {
+    let sizes = [CGSize(width: CGFloat.infinity, height: 1), CGSize(width: 1, height: CGFloat.nan),
+                 CGSize(width: CGFloat.greatestFiniteMagnitude, height: 1), CGSize(width: CGFloat(1 << 62), height: 4)]
+    for size in sizes {
+        let page = SNPage(number: 1, id: nil, template: nil, orientation: .portrait, size: size,
+                          layers: [], layerInfo: [], strokes: [], skippedStrokes: 0, recognition: nil,
+                          recognitionArchive: nil, metadata: SNMetadata(entries: []))
+        #expect(throws: SNParseError.self) { try page.raster() }
+    }
+}

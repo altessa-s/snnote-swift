@@ -4,7 +4,7 @@ The Supernote notebook format, read: the `.note` container (and `.mark`, which s
 bitmaps the tablet draws, the vector strokes behind them, headings, keywords, links, and what the tablet recognised in the
 handwriting. Reading only — nothing here draws a stroke, and nothing here has heard of the cloud.
 
-SNNote is a Swift binding to [snnote-lib v1.0.0](https://github.com/altessa-s/snnote-lib/tree/v1.0.0).
+SNNote is a Swift binding to [snnote-lib v1.0.1](https://github.com/altessa-s/snnote-lib/tree/v1.0.1).
 Consumers can build the vendored C23 sources through SwiftPM or link the dynamic `SNNote.xcframework`.
 
 ## Why it exists
@@ -23,7 +23,7 @@ the notebook into Swift-owned values before freeing the C arena. Bitmap decoding
 before releasing their C allocation. ImageIO decodes PNG and JPEG data.
 
 To refresh the vendored library on macOS, run `Scripts/update-clib.sh ../snnote-lib` with a clean upstream checkout.
-The script replaces the complete target and records the revision in `VERSION` and `COMMIT`.
+The script replaces the complete target and records the upstream revision in `VERSION` and `COMMIT`.
 The upstream MIT licence and copyright notice ship in the source target and the framework bundle.
 
 ## Design

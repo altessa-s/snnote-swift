@@ -208,7 +208,7 @@ public struct SNTextBox: Sendable, Hashable {
         }
         id = stroke.id
         rect = CGRect(stored: field(4)) ?? stroke.bounds
-        fontSize = field(10).flatMap(Double.init)
+        fontSize = field(10).flatMap(finiteDecimal)
         fontPath = field(11)
         // The text as written: `0` is text here, not "unset".
         text = fields.count > 12 && fields[12] != "none" ? fields[12] : ""
@@ -217,11 +217,18 @@ public struct SNTextBox: Sendable, Hashable {
     }
 }
 
+private func finiteDecimal(_ text: String) -> Double? {
+    // Stroke attributes use decimal notation even though Double also accepts hex floats.
+    guard let value = Double(text), value.isFinite, !text.contains("x"), !text.contains("X")
+    else { return nil }
+    return value
+}
+
 extension CGRect {
     /// `x,y,w,h` as the footer writes a rectangle.
     init?(stored text: String?) {
         guard let text else { return nil }
-        let parts = text.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        let parts = text.split(separator: ",").compactMap { finiteDecimal($0.trimmingCharacters(in: .whitespaces)) }
         guard parts.count == 4 else { return nil }
         self.init(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
     }
