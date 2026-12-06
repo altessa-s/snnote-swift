@@ -4,7 +4,7 @@ The Supernote notebook format, read: the `.note` container (and `.mark`, which s
 bitmaps the tablet draws, the vector strokes behind them, headings, keywords, links, and what the tablet recognised in the
 handwriting. Reading only — nothing here draws a stroke, and nothing here has heard of the cloud.
 
-SNNote is a Swift binding to [snnote-lib v1.0.0](https://github.com/altessa-s/snnote-lib/tree/v1.0.0).
+SNNote is a Swift binding to [snnote-lib v1.0.1](https://github.com/altessa-s/snnote-lib/tree/v1.0.1).
 Consumers can build the vendored C23 sources through SwiftPM or link the dynamic `SNNote.xcframework`.
 
 ## Why it exists
