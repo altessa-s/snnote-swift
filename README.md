@@ -21,6 +21,7 @@ SwiftPM compiles the pinned C sources in `Sources/CSNNote` using the package’s
 The Swift target uses Foundation, CoreGraphics, ImageIO and Synchronization. Each successful parse copies
 the notebook into Swift-owned values before freeing the C arena. Bitmap decoding copies the returned planes
 before releasing their C allocation. ImageIO decodes PNG and JPEG data.
+It requires Swift 6.3 tools and macOS 15 or iOS 18.
 
 To refresh the vendored library on macOS, run `Scripts/update-clib.sh ../snnote-lib` with a clean upstream checkout.
 The script replaces the complete target and records the upstream revision in `VERSION` and `COMMIT`.
@@ -58,7 +59,7 @@ for page in notebook.pages {
 |---|---|
 | `SNParseError.unsupportedFormat` | The bytes do not begin as a Supernote file (or begin as the first generation's `SN_FILE_ASA_` container). The first of them travel with the error. |
 | `SNParseError.unexpectedEndOfData` | The file ends before its own map. |
-| `SNParseError.malformed` | The map is not one: a footer address outside the file, a footer with no keys, a block declared past the end. |
+| `SNParseError.malformed` | The map is not one: a footer address outside the file, a footer with no keys, a block declared past the end; or any other refusal: a resource limit, an allocation failure, a layer or image of the wrong size. The message says which. |
 
 ## The notebook
 
@@ -96,6 +97,8 @@ The sink receives the message text and severity supplied by snnote-lib. A skippe
 Two levels: a piece of the notebook was lost (`error`), or the file held something this version does not know and read past
 (`debug`). Nothing in a message is ever the user's: every value is a count, an offset, a key name or a raw number. The handwriting,
 the recognised text and the file names never reach a sink (`LoggingTests` holds a Turkish page to that).
+
+`SNNoteLog.silence()` removes the sink and restores the default silence.
 
 ## Using this package
 
