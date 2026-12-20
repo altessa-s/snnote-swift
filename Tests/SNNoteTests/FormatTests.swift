@@ -12,10 +12,12 @@ import Testing
 
 // MARK: - RATTA_RLE
 
+/// Decodes an RLE stream to its pixel codes.
 private func codes(_ bytes: [UInt8], width: Int, height: Int = 1) throws -> [UInt8] {
     try #require(try SNBitmap(encoding: .rattaRLE, data: Data(bytes)).codes(width: width, height: height))
 }
 
+/// A short run's length byte is one less than the pixels it covers.
 @Test func shortRunsAreOneMoreThanTheirLength() throws {
     #expect(try codes([0x61, 0x02, 0x62, 0x00], width: 4) == [0x61, 0x61, 0x61, 0x62])
 }
@@ -54,6 +56,7 @@ private func codes(_ bytes: [UInt8], width: Int, height: Int = 1) throws -> [UIn
     #expect(pixels.suffix(16).allSatisfy { $0 == 0x62 })
 }
 
+/// An RLE stream that runs past the sheet's pixel count is an error.
 @Test func aStreamLongerThanTheSheetIsRefused() {
     #expect(throws: SNParseError.self) { try codes([0x61, 0x7F], width: 10) }
     #expect(throws: SNParseError.self) { try codes([0x61, 0x01], width: 10) }
@@ -61,6 +64,7 @@ private func codes(_ bytes: [UInt8], width: Int, height: Int = 1) throws -> [UIn
 
 // MARK: - Palettes
 
+/// The legacy palette gives each code its grey and coverage.
 @Test func theLegacyPaletteNamesItsCodes() {
     let palette = SNPalette.legacy
     #expect(palette.ink(for: 0x61) == .init(gray: 0, isOpaque: true))
@@ -95,6 +99,7 @@ private func codes(_ bytes: [UInt8], width: Int, height: Int = 1) throws -> [UIn
 
 // MARK: - Tag blocks
 
+/// A tag block keeps its pairs in file order, repeats included, and skips text between tags.
 @Test func tagBlocksKeepOrderAndRepeats() {
     let metadata = SNMetadata(parsing: Data("<A:1><TITLE_1:20><B:x:y><TITLE_1:30>junk<C:>".utf8))
     #expect(metadata.entries.map(\.key) == ["A", "TITLE_1", "B", "TITLE_1", "C"])
@@ -105,6 +110,7 @@ private func codes(_ bytes: [UInt8], width: Int, height: Int = 1) throws -> [UIn
     #expect(metadata["C"]?.isEmpty == true)
 }
 
+/// A tag cut off before its closing bracket is dropped.
 @Test func aTruncatedTagIsDropped() {
     let metadata = SNMetadata(parsing: Data("<A:1><B:2".utf8))
     #expect(metadata.entries.map(\.key) == ["A"])
@@ -119,23 +125,26 @@ private func codes(_ bytes: [UInt8], width: Int, height: Int = 1) throws -> [UIn
     let notebook = try SNParser.parse(NoteBuilder.onePage(strokeLog: NoteBuilder.strokeLog([record])))
     let stroke = try #require(notebook.pages.first?.strokes.first)
     let expected = [CGPoint(x: 0, y: 1872), CGPoint(x: 1404, y: 0)]
+
     for (point, want) in zip(stroke.points.map(\.position), expected) {
         #expect(abs(point.x - want.x) < 1e-9 && abs(point.y - want.y) < 1e-9, "\(point)")
     }
+
     #expect(stroke.points.allSatisfy { $0.pressure == 2048 })
     #expect(stroke.pen == .needlePoint)
     #expect(stroke.kind == .freehand)
     #expect(stroke.isDrawn)
 }
 
+/// Erased records, erasers, lassos and frames are not drawn.
 @Test func whatIsNotInkIsNotDrawn() throws {
     let records = [
-        NoteBuilder.strokeRecord(status: -99, id: 1),                           // erased
-        NoteBuilder.strokeRecord(pen: 3, color: 255, role: -2, id: 2),          // an eraser's motion
-        NoteBuilder.strokeRecord(pen: 4, role: -5, id: 3),                      // a lasso
-        NoteBuilder.strokeRecord(pen: 0, kind: "0000", role: 0, id: 4),         // a link's frame
-        NoteBuilder.strokeRecord(pen: 1, color: 255, role: -1, id: 5),          // a Nomad eraser
-        NoteBuilder.strokeRecord(id: 6),                                        // ink
+        NoteBuilder.strokeRecord(status: -99, id: 1),  // erased
+        NoteBuilder.strokeRecord(pen: 3, color: 255, role: -2, id: 2),  // an eraser's motion
+        NoteBuilder.strokeRecord(pen: 4, role: -5, id: 3),  // a lasso
+        NoteBuilder.strokeRecord(pen: 0, kind: "0000", role: 0, id: 4),  // a link's frame
+        NoteBuilder.strokeRecord(pen: 1, color: 255, role: -1, id: 5),  // a Nomad eraser
+        NoteBuilder.strokeRecord(id: 6),  // ink
     ]
     let file = NoteBuilder.onePage(strokeLog: NoteBuilder.strokeLog(records))
     let page = try #require(try SNParser.parse(file).pages.first)

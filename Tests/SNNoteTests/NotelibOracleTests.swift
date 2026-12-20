@@ -23,16 +23,20 @@ private func differingPixels(_ ours: SNRaster, _ theirs: SNRaster, tolerance: In
     }
 }
 
+/// Renders the notebook here and in the converter and compares every page.
 private func compareWithNotelib(_ url: URL) async throws {
     let data = try Data(contentsOf: url)
     let notebook = try SNParser.parse(data)
     let reference = try await Notelib.render(data)
     let name = url.lastPathComponent
     #expect(reference.count == notebook.pages.count, "\(name): page count")
+
     for (page, theirs) in zip(notebook.pages, reference) {
         let ours = try page.raster()
         #expect(ours.width == theirs.width && ours.height == theirs.height, "\(name) p\(page.number): size")
+
         guard ours.width == theirs.width, ours.height == theirs.height else { continue }
+
         // A page over a template imported as a PNG is composed in colour and
         // reduced to grey at the end, through a gamma-2.2 grey space rather
         // than sRGB: every grey on the page comes out a level or three darker
@@ -45,16 +49,19 @@ private func compareWithNotelib(_ url: URL) async throws {
     }
 }
 
+/// Compares the package's pages with the converter's render.
 @Suite(
     .serialized,
     .enabled(if: Notelib.isAvailable, "set SNNOTE_NOTELIB_CONTAINER to a Private Cloud service container")
 )
 struct NotelibOracleTests {
+    /// Every corpus and sample page matches the converter's render.
     @Test(arguments: try (Corpus.files() + Samples.files()).filter { $0.pathExtension == "note" })
     func corpusPageMatchesTheConvertersRender(_ url: URL) async throws {
         try await compareWithNotelib(url)
     }
 
+    /// Every device-corpus page matches the converter's render.
     @Test(.enabled(if: DeviceCorpus.isAvailable, "set SNNOTE_CORPUS to directories of device notebooks"))
     func deviceNotebooksMatchTheConvertersRender() async throws {
         for url in DeviceCorpus.files() {

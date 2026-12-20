@@ -66,6 +66,9 @@ jobs:
           echo "c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0  swiftlint.zip" | shasum -a 256 -c -
           unzip -q swiftlint.zip -d swiftlint-bin
       - run: swiftlint-bin/swiftlint lint --strict
+      # The formatter's own check, with the settings in `.swift-format`: layout
+      # is whatever `swift format` writes, so a file it would change is a failure.
+      - run: swift format lint --strict -r --configuration .swift-format Sources Tests Package.swift
 
   framework:
     name: Build the xcframework

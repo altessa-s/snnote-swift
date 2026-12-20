@@ -12,11 +12,12 @@
 // `SNNoteLog`, whose sink the host installs.
 import PackageDescription
 
+/// The SNNote package: the parser library over its vendored C core.
 let package = Package(
     name: "SNNote",
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
-        .library(name: "SNNote", targets: ["SNNote"]),
+        .library(name: "SNNote", targets: ["SNNote"])
     ],
     targets: [
         .target(name: "CSNNote", exclude: ["LICENSE", "COPYRIGHT", "VERSION", "COMMIT"]),

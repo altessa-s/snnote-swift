@@ -14,6 +14,7 @@ import Foundation
 struct NoteBuilder {
     private(set) var bytes = Data("noteSN_FILE_VER_20230015".utf8)
 
+    /// Starts a file with the given signature.
     init(signature: String = "noteSN_FILE_VER_20230015") {
         bytes = Data(signature.utf8)
     }
@@ -27,6 +28,7 @@ struct NoteBuilder {
         return address
     }
 
+    /// Appends a block of `<KEY:value>` tags and answers its address.
     mutating func append(tags: [(String, String)]) -> Int {
         append(Data(tags.map { "<\($0.0):\($0.1)>" }.joined().utf8))
     }
@@ -60,15 +62,18 @@ struct NoteBuilder {
     static func blankRLE(pixels: Int) -> Data {
         var data = Data()
         var left = pixels
+
         while left >= 0x4000 {
             data.append(contentsOf: [0x62, 0xFF])
             left -= 0x4000
         }
+
         while left > 0 {
             let run = min(left, 128)
             data.append(contentsOf: [0x62, UInt8(run - 1)])
             left -= run
         }
+
         return data
     }
 
@@ -99,24 +104,31 @@ struct NoteBuilder {
         header.replaceSubrange(132..<136, with: le32(range.x))
 
         var record = header
-        record.append(le32(0))                                   // disableAreaList
+        record.append(le32(0))  // disableAreaList
         record.append(le32(UInt32(points.count)))
+
         for point in points {
             record.append(le32(point.y))
             record.append(le32(point.x))
         }
+
         record.append(le32(UInt32(points.count)))
+
         for _ in points { record.append(contentsOf: [0x00, 0x08]) }  // pressure 2048
-        for _ in 0..<4 { record.append(le32(0)) }                // angles, flags, epa points, epa greys
-        var block = Data(count: 52)                              // m_trailStatus, m_copy, uid, shift
+
+        for _ in 0..<4 { record.append(le32(0)) }  // angles, flags, epa points, epa greys
+
+        var block = Data(count: 52)  // m_trailStatus, m_copy, uid, shift
         block.replaceSubrange(0..<4, with: le32(UInt32(bitPattern: status)))
         block.replaceSubrange(8..<12, with: le32(UInt32(bitPattern: id)))
         record.append(block)
-        record.append(le32(0))                                   // controlNums
-        record.append(Data(count: 10))                           // group block
-        record.append(le32(0))                                   // no outline rings
+        record.append(le32(0))  // controlNums
+        record.append(Data(count: 10))  // group block
+        record.append(le32(0))  // no outline rings
+
         guard let style else { return record }
-        record.append(le32(0))                                   // no 20-byte entries
+
+        record.append(le32(0))  // no 20-byte entries
         record.append(Data([0, 0, 0, 0, 0, 0, 0xF0, 0x3F]) + Data(count: 9))  // 1.0, zeros
         record.append(le32(1404))
         record.append(le32(1872))
@@ -132,10 +144,12 @@ struct NoteBuilder {
     /// lengths, and the records as one raw LZ4 block.
     static func compressedStrokeLog(_ records: [Data]) -> Data {
         var payload = Data()
+
         for record in records {
             payload.append(le32(UInt32(record.count)))
             payload.append(record)
         }
+
         let packed = lz4(payload)
         var log = le32(0xFFFF_FFFF)
         log.append(le32(UInt32(records.count)))
@@ -148,14 +162,17 @@ struct NoteBuilder {
     /// A stroke log of the given records.
     static func strokeLog(_ records: [Data]) -> Data {
         var log = le32(UInt32(records.count))
+
         for record in records {
             log.append(le32(UInt32(record.count)))
             log.append(record)
         }
+
         return log
     }
 }
 
+/// Compresses `data` as a raw LZ4 block.
 func lz4(_ data: Data) -> Data {
     let capacity = data.count + data.count / 255 + 64
     var output = Data(count: capacity)
@@ -174,6 +191,7 @@ func lz4(_ data: Data) -> Data {
     return output.prefix(written)
 }
 
+/// The four little-endian bytes of `value`.
 func le32(_ value: UInt32) -> Data {
     withUnsafeBytes(of: value.littleEndian) { Data($0) }
 }

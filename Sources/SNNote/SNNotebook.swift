@@ -14,10 +14,13 @@ public struct SNNotebook: Sendable, Hashable {
     /// point.
     @frozen
     public enum Kind: Sendable, Hashable {
+        /// A notebook, written by the tablet's note app.
         case note
+        /// A mark file, which holds highlights over a document.
         case mark
     }
 
+    /// Whether the file is a notebook or a mark file.
     public let kind: Kind
     /// The format version from the signature, `SN_FILE_VER_20260016` read as
     /// `20260016` — a date-like number, not a firmware version.
@@ -30,9 +33,13 @@ public struct SNNotebook: Sendable, Hashable {
     /// The portrait sheet of the device, in pixels. A page turned landscape
     /// says so in its own `size`.
     public let sheet: CGSize
+    /// The pages, in order.
     public let pages: [SNPage]
+    /// The headings.
     public let titles: [SNTitle]
+    /// The keywords.
     public let keywords: [SNKeyword]
+    /// The links.
     public let links: [SNLink]
     /// The highlights and underlines on a `.mark` file's document, from the
     /// header's `HIGHLIGHTINFO`. Empty on a notebook.

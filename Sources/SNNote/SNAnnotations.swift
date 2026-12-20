@@ -2,8 +2,8 @@
 // Use of this source code is governed by an MIT-style license that can be
 // found in the LICENSE file.
 
-import CoreGraphics
 internal import CSNNote
+import CoreGraphics
 import Foundation
 
 /// A heading: handwriting the user circled and marked as a title.
@@ -22,10 +22,12 @@ public struct SNTitle: Sendable, Hashable {
     public let originalRect: CGRect
     /// A snapshot of the region, for the tablet's list of headings.
     public let bitmap: SNBitmap?
+    /// The look of the heading box, as the footer's `TITLESTYLE`.
     public let style: Style
     /// The block as stored, for keys this type does not name.
     public let metadata: SNMetadata
 
+    /// Creates a heading from its footer fields.
     public init(
         pageNumber: Int,
         level: Int,
@@ -47,8 +49,10 @@ public struct SNTitle: Sendable, Hashable {
     /// `TITLESTYLE`, which is decimal digits `1BBBFFF`: the background's grey
     /// and the grey the label's ink is shown in.
     public struct Style: Sendable, Hashable {
+        /// The stored `TITLESTYLE` number.
         public let rawValue: Int
 
+        /// Creates a style from the stored number.
         public init(rawValue: Int) {
             self.rawValue = rawValue
         }
@@ -68,13 +72,18 @@ public struct SNTitle: Sendable, Hashable {
 /// A keyword: a word the user lassoed and tagged, with the text the tablet
 /// recognised in it stored beside it.
 public struct SNKeyword: Sendable, Hashable {
+    /// The page it is on, counting from 1, from the footer key.
     public let pageNumber: Int
+    /// The keyword's box in page pixels.
     public let rect: CGRect
+    /// The box as first drawn, before the tablet fitted it.
     public let originalRect: CGRect
     /// What the tablet read in the region — or what the user typed for a tag.
     public let text: String
+    /// The block as stored, for keys this type does not name.
     public let metadata: SNMetadata
 
+    /// Creates a keyword from its footer fields.
     public init(
         pageNumber: Int,
         rect: CGRect,
@@ -109,6 +118,7 @@ public struct SNLink: Sendable, Hashable {
     /// The address of a link to the web.
     public var url: URL? {
         guard kind == 4, let targetPath else { return nil }
+
         return URL(string: targetPath)
     }
     /// The target notebook's `FILE_ID`.
@@ -128,8 +138,10 @@ public struct SNLink: Sendable, Hashable {
     public let text: String?
     /// A snapshot of the linked region.
     public let bitmap: SNBitmap?
+    /// The block as stored, for keys this type does not name.
     public let metadata: SNMetadata
 
+    /// Creates a link from its footer fields.
     public init(
         pageNumber: Int,
         rect: CGRect,
@@ -170,6 +182,7 @@ public struct SNTextBox: Sendable, Hashable {
     public let id: Int32
     /// The box, in page pixels.
     public let rect: CGRect
+    /// The text the tablet recognised in the region, or the tag the user typed.
     public let text: String
     /// The font size, in page pixels.
     public let fontSize: Double?
@@ -180,6 +193,7 @@ public struct SNTextBox: Sendable, Hashable {
     /// Every field the record carries, decoded.
     public let attributes: [String]
 
+    /// Creates a text box from its record fields.
     public init(
         id: Int32,
         rect: CGRect,
@@ -202,6 +216,7 @@ public struct SNTextBox: Sendable, Hashable {
     /// a text box, or one since erased or deleted.
     public init?(stroke: SNStroke) {
         guard stroke.category == .textBox, stroke.status.rawValue >= 0 else { return nil }
+
         let fields = stroke.attributes
         func field(_ index: Int) -> String? {
             index < fields.count ? fields[index].unlessUnset : nil
@@ -217,19 +232,25 @@ public struct SNTextBox: Sendable, Hashable {
     }
 }
 
+/// Parses a decimal number, refusing infinities, NaN and hexadecimal floats.
 private func finiteDecimal(_ text: String) -> Double? {
     // Stroke attributes use decimal notation even though Double also accepts hex floats.
     guard let value = Double(text), value.isFinite, !text.contains("x"), !text.contains("X")
     else { return nil }
+
     return value
 }
 
+/// Reads a rectangle from its stored `x,y,w,h` text.
 extension CGRect {
     /// `x,y,w,h` as the footer writes a rectangle.
     init?(stored text: String?) {
         guard let text else { return nil }
+
         let parts = text.split(separator: ",").compactMap { finiteDecimal($0.trimmingCharacters(in: .whitespaces)) }
+
         guard parts.count == 4 else { return nil }
+
         self.init(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
     }
 }
@@ -257,6 +278,7 @@ public struct SNHighlight: Sendable, Hashable {
     /// When it was made.
     public let date: Date?
 
+    /// Creates a marked-text annotation from its fields.
     public init(
         pageNumber: Int,
         kind: Int,

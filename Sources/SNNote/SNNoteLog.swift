@@ -34,7 +34,9 @@ public enum SNNoteLog {
     /// `@unknown default`.
     @frozen
     public enum Level: Sendable {
+        /// A diagnostic about input the parser read past.
         case debug
+        /// A fault the parser reports before it throws.
         case error
     }
 
@@ -54,22 +56,27 @@ public enum SNNoteLog {
         replaceSink(with: nil)
     }
 
+    /// Swaps the installed sink and tells the C library to log through it, or to go silent when the sink is `nil`.
     private static func replaceSink(with sink: Sink?) {
         var previous = sink
         installed.withLock { current in
             swap(&current, &previous)
+
             if current == nil {
                 sn_log_silence()
             } else {
-                sn_log_install({ level, message, _ in
-                    guard let message, let sink = SNNoteLog.installed.withLock({ $0 }) else { return }
-                    sink(level == SN_LOG_ERROR ? .error : .debug, String(cString: message))
-                }, nil)
+                sn_log_install(
+                    { level, message, _ in
+                        guard let message, let sink = SNNoteLog.installed.withLock({ $0 }) else { return }
+
+                        sink(level == SN_LOG_ERROR ? .error : .debug, String(cString: message))
+                    }, nil)
             }
         }
         // Releasing a captured object can call back into logging from its deinitializer.
         withExtendedLifetime(previous) {}
     }
 
+    /// The sink in force, guarded for the threads that parse.
     private static let installed = Mutex<Sink?>(nil)
 }

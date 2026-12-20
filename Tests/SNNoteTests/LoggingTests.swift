@@ -7,18 +7,20 @@ import SNNote
 import Synchronization
 import Testing
 
-// The diagnostics sink is process-wide, so these run one at a time and each
-// leaves silence behind.
+/// The diagnostics sink is process-wide, so these run one at a time and each
+/// leaves silence behind.
 @Suite(.serialized)
 struct LoggingTests {
-    // Other suites can parse on other tasks while the process-wide sink is installed.
+    /// Other suites can parse on other tasks while the process-wide sink is installed.
     @TaskLocal private static var recording = false
 
+    /// A stroke the parser could not keep reaches the sink as an error.
     @Test func aLostStrokeIsReportedAsAnError() throws {
         let lines = Mutex<[(SNNoteLog.Level, String)]>([])
         SNNoteLog.install { level, message in
             if Self.recording { lines.withLock { $0.append((level, message)) } }
         }
+
         defer { SNNoteLog.silence() }
 
         let bad = Data(count: 20)
@@ -27,6 +29,7 @@ struct LoggingTests {
             ([bad], [], 1), ([bad, good], [7], 1), ([good, bad], [7], 1),
             ([bad, good, bad, NoteBuilder.strokeRecord(id: 9)], [7, 9], 2),
         ]
+
         for (records, ids, skipped) in cases {
             let log = NoteBuilder.strokeLog(records)
             let notebook = try Self.$recording.withValue(true) {
@@ -37,6 +40,7 @@ struct LoggingTests {
             #expect(page.strokes.map(\.id) == ids)
             let callbacks = lines.withLock { buffer in
                 defer { buffer.removeAll() }
+
                 return buffer
             }
             #expect(callbacks.map(\.0) == Array(repeating: .error, count: skipped))
@@ -44,6 +48,7 @@ struct LoggingTests {
         }
     }
 
+    /// With no sink installed, the parser reports nothing.
     @Test func silenceIsTheDefault() throws {
         let lines = Mutex(0)
         SNNoteLog.install { _, _ in lines.withLock { $0 += 1 } }
@@ -57,33 +62,42 @@ struct LoggingTests {
     @Test func recognisedTextIsNeverLogged() throws {
         let lines = Mutex<[String]>([])
         SNNoteLog.install { _, message in lines.withLock { $0.append(message) } }
+
         defer { SNNoteLog.silence() }
+
         _ = try Corpus.notebook("turkish-a6x-20230015-handwriting-erase.note")
         #expect(lines.withLock { $0 }.allSatisfy { !$0.contains("çıktım") })
     }
 
+    /// Releasing a sink whose captured object logs from its deinitializer does not deadlock.
     @Test func releasingASinkCanReenterLogging() {
         for replace in [true, false] {
             let released = DispatchSemaphore(value: 0)
             SNNoteLog.install { [owner = LogOwner(released)] _, _ in withExtendedLifetime(owner) {} }
+
             if replace {
                 SNNoteLog.install { _, _ in }
             } else {
                 SNNoteLog.silence()
             }
+
             // A parsing thread may briefly hold the last reference to the old callback.
             #expect(released.wait(timeout: .now() + 5) == .success)
         }
     }
 }
 
+/// An object whose deinitializer calls back into logging.
 private final class LogOwner: Sendable {
+    /// Signalled once the object is gone.
     let released: DispatchSemaphore
 
+    /// Creates an owner that signals `released` when it goes.
     init(_ released: DispatchSemaphore) {
         self.released = released
     }
 
+    /// Goes back to silence, then signals the semaphore.
     deinit {
         SNNoteLog.silence()
         released.signal()

@@ -2,8 +2,8 @@
 // Use of this source code is governed by an MIT-style license that can be
 // found in the LICENSE file.
 
-import CoreGraphics
 internal import CSNNote
+import CoreGraphics
 
 /// The device a notebook was written for: the header's `APPLY_EQUIPMENT`.
 ///
@@ -26,6 +26,7 @@ public enum SNEquipment: Sendable, Hashable {
     /// A name this version does not know, kept as written.
     case other(String)
 
+    /// Maps a stored device name to a device, keeping an unknown name as written.
     public init(rawValue: String) {
         switch rawValue {
         case "A5X": self = .a5x
@@ -36,13 +37,14 @@ public enum SNEquipment: Sendable, Hashable {
         }
     }
 
+    /// The device name as the footer writes it.
     public var rawValue: String {
         switch self {
         case .a5x: "A5X"
         case .a6x: "A6X"
         case .nomad: "N6"
         case .manta: "N5"
-        case let .other(name): name
+        case .other(let name): name
         }
     }
 
@@ -53,23 +55,28 @@ public enum SNEquipment: Sendable, Hashable {
     /// The Manta is the one that differs: 1920 × 2560 against the 1404 × 1872
     /// every earlier device shares.
     public var portraitSize: CGSize? {
-        let device: sn_equipment = switch self {
-        case .a5x: SN_EQUIPMENT_A5X
-        case .a6x: SN_EQUIPMENT_A6X
-        case .nomad: SN_EQUIPMENT_NOMAD
-        case .manta: SN_EQUIPMENT_MANTA
-        case .other: SN_EQUIPMENT_OTHER
-        }
+        let device: sn_equipment =
+            switch self {
+            case .a5x: SN_EQUIPMENT_A5X
+            case .a6x: SN_EQUIPMENT_A6X
+            case .nomad: SN_EQUIPMENT_NOMAD
+            case .manta: SN_EQUIPMENT_MANTA
+            case .other: SN_EQUIPMENT_OTHER
+            }
+
         let sheet = sn_equipment_sheet(device)
         return sheet.width == 0 ? nil : CGSize(width: sheet.width, height: sheet.height)
     }
 }
 
+/// Equality and hashing by the stored name.
 extension SNEquipment {
+    /// Whether two devices have the same stored name.
     public static func == (a: SNEquipment, b: SNEquipment) -> Bool {
         a.rawValue == b.rawValue
     }
 
+    /// Hashes the stored name.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(rawValue)
     }
@@ -82,11 +89,14 @@ extension SNEquipment {
 /// a landscape page's bitmaps are stored landscape, width and height swapped.
 @frozen
 public enum SNOrientation: Sendable, Hashable {
+    /// The sheet is upright.
     case portrait
+    /// The sheet is turned, with its bitmaps stored landscape.
     case landscape
     /// A value this version does not know; read as portrait.
     case other(Int)
 
+    /// Maps the stored `ORIENTATION` number, with a missing one read as portrait.
     init(rawValue: Int?) {
         switch rawValue {
         case nil, 0, 1000, 1180: self = .portrait
@@ -96,22 +106,24 @@ public enum SNOrientation: Sendable, Hashable {
     }
 }
 
-// Spelled out for the reason `SNParseError`'s are: a synthesised witness is
-// absent from a binary framework's symbol table.
+/// Spelled out for the reason `SNParseError`'s are: a synthesised witness is
+/// absent from a binary framework's symbol table.
 extension SNOrientation {
+    /// Whether two orientations are the same, comparing the number of an unknown one.
     public static func == (a: SNOrientation, b: SNOrientation) -> Bool {
         switch (a, b) {
         case (.portrait, .portrait), (.landscape, .landscape): true
-        case let (.other(x), .other(y)): x == y
+        case (.other(let x), .other(let y)): x == y
         default: false
         }
     }
 
+    /// Hashes the orientation, with the number of an unknown one.
     public func hash(into hasher: inout Hasher) {
         switch self {
         case .portrait: hasher.combine(0)
         case .landscape: hasher.combine(1)
-        case let .other(value):
+        case .other(let value):
             hasher.combine(2)
             hasher.combine(value)
         }

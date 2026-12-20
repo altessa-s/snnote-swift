@@ -39,6 +39,7 @@ public enum SNPen: Sendable, Hashable {
     /// of a tool.
     case other(Int32)
 
+    /// Maps the stored `penType` number, keeping an unknown one in `other`.
     public init(rawValue: Int32) {
         switch rawValue {
         case 1: self = .inkPenLegacy
@@ -54,6 +55,7 @@ public enum SNPen: Sendable, Hashable {
         }
     }
 
+    /// The `penType` number as stored.
     public var rawValue: Int32 {
         switch self {
         case .inkPenLegacy: 1
@@ -65,7 +67,7 @@ public enum SNPen: Sendable, Hashable {
         case .marker: 11
         case .calligraphy: 15
         case .inkPen: 16
-        case let .other(value): value
+        case .other(let value): value
         }
     }
 
@@ -76,11 +78,14 @@ public enum SNPen: Sendable, Hashable {
     }
 }
 
+/// Equality and hashing by the stored number.
 extension SNPen {
+    /// Whether two pens have the same stored number.
     public static func == (a: SNPen, b: SNPen) -> Bool {
         a.rawValue == b.rawValue
     }
 
+    /// Hashes the stored number.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(rawValue)
     }
@@ -94,8 +99,10 @@ extension SNPen {
 /// instead, 48 and 80 (49 and 81 for the marker), drawn as 157 and 201, and
 /// `gray` reads them that way.
 public struct SNInkColor: Sendable, Hashable {
+    /// The stored `penColor` number.
     public let rawValue: UInt32
 
+    /// Creates a colour from the stored number.
     public init(rawValue: UInt32) {
         self.rawValue = rawValue
     }

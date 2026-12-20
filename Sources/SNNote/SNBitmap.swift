@@ -29,9 +29,12 @@ public struct SNBitmap: Sendable, Hashable {
         case other(String)
     }
 
+    /// How `data` is encoded.
     public let encoding: Encoding
+    /// The bitmap's bytes, as stored.
     public let data: Data
 
+    /// Creates a bitmap from its encoding and stored bytes.
     public init(encoding: Encoding, data: Data) {
         self.encoding = encoding
         self.data = data
@@ -42,13 +45,16 @@ public struct SNBitmap: Sendable, Hashable {
     /// a code looks like. `nil` for anything that is not RLE.
     public func codes(width: Int, height: Int) throws -> [UInt8]? {
         guard encoding == .rattaRLE else { return nil }
+
         return try withBitmap { bitmap in
             var codes: UnsafeMutablePointer<UInt8>?
             var size = 0
             var error = sn_error()
             let status = sn_bitmap_codes(&bitmap, width, height, &codes, &size, &error)
             try check(status, &error)
+
             defer { sn_codes_free(codes) }
+
             return Array(UnsafeBufferPointer(start: codes, count: size))
         }
     }
@@ -67,16 +73,24 @@ public struct SNBitmap: Sendable, Hashable {
                 var error = sn_error()
                 let status = sn_bitmap_raster(&bitmap, width, height, &table, &raster, &error)
                 try check(status, &error)
+
                 defer { sn_raster_free(raster) }
+
                 guard let planes = raster?.pointee, planes.gray != nil, planes.alpha != nil
                 else { throw SNParseError.malformed("missing raster") }
+
                 guard planes.width == width, planes.height == height
                 else { throw SNParseError.malformed("invalid raster planes") }
+
                 let count = planes.width * planes.height
-                guard let result = SNRaster(width: width, height: height,
-                                            gray: Array(UnsafeBufferPointer(start: planes.gray, count: count)),
-                                            alpha: Array(UnsafeBufferPointer(start: planes.alpha, count: count)))
+
+                guard
+                    let result = SNRaster(
+                        width: width, height: height,
+                        gray: Array(UnsafeBufferPointer(start: planes.gray, count: count)),
+                        alpha: Array(UnsafeBufferPointer(start: planes.alpha, count: count)))
                 else { throw SNParseError.malformed("invalid raster planes") }
+
                 return result
             }
         case .png, .jpeg:
@@ -84,36 +98,42 @@ public struct SNBitmap: Sendable, Hashable {
         }
     }
 
+    /// Calls `body` with this bitmap handed to the C parser, which holds it only for the call.
     private func withBitmap<T>(_ body: (inout sn_bitmap) throws -> T) rethrows -> T {
         try data.withUnsafeBytes { bytes in
             var bitmap = sn_bitmap()
-            bitmap.encoding = switch encoding {
-            case .rattaRLE: SN_ENCODING_RATTA_RLE
-            case .png: SN_ENCODING_PNG
-            case .jpeg: SN_ENCODING_JPEG
-            case .other: SN_ENCODING_OTHER
-            }
+            bitmap.encoding =
+                switch encoding {
+                case .rattaRLE: SN_ENCODING_RATTA_RLE
+                case .png: SN_ENCODING_PNG
+                case .jpeg: SN_ENCODING_JPEG
+                case .other: SN_ENCODING_OTHER
+                }
+
             bitmap.bytes = sn_bytes(data: bytes.bindMemory(to: UInt8.self).baseAddress, size: bytes.count)
             return try body(&bitmap)
         }
     }
 }
 
+/// Equality and hashing for the encoding, written out by hand.
 extension SNBitmap.Encoding {
+    /// Whether two encodings are the same, comparing the name of an unknown one.
     public static func == (a: SNBitmap.Encoding, b: SNBitmap.Encoding) -> Bool {
         switch (a, b) {
         case (.rattaRLE, .rattaRLE), (.png, .png), (.jpeg, .jpeg): true
-        case let (.other(x), .other(y)): x == y
+        case (.other(let x), .other(let y)): x == y
         default: false
         }
     }
 
+    /// Hashes the encoding, with the name of an unknown one.
     public func hash(into hasher: inout Hasher) {
         switch self {
         case .rattaRLE: hasher.combine(0)
         case .png: hasher.combine(1)
         case .jpeg: hasher.combine(2)
-        case let .other(name): hasher.combine(name)
+        case .other(let name): hasher.combine(name)
         }
     }
 }

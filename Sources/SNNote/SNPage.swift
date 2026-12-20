@@ -22,6 +22,7 @@ public struct SNPage: Sendable, Hashable {
     /// The template's name (`PAGESTYLE`): `style_8mm_ruled_line_a5x2`, or
     /// `user_…` for one the user imported.
     public let template: String?
+    /// How the page is turned.
     public let orientation: SNOrientation
     /// The sheet in pixels, turned with the page.
     public let size: CGSize
@@ -78,27 +79,34 @@ public struct SNPage: Sendable, Hashable {
     /// writes them in unless another is given.
     public func raster(palette: SNPalette? = nil, includeBackground: Bool = true) throws -> SNRaster {
         guard let width = Int(exactly: size.width.rounded(.towardZero)),
-              let height = Int(exactly: size.height.rounded(.towardZero)),
-              !width.multipliedReportingOverflow(by: height).overflow else {
+            let height = Int(exactly: size.height.rounded(.towardZero)),
+            !width.multipliedReportingOverflow(by: height).overflow
+        else {
             throw SNParseError.malformed("page dimensions exceed the raster size range")
         }
 
         var page: SNRaster?
         for layer in layers.reversed() where layer.isVisible {
             guard let bitmap = layer.bitmap else { continue }
+
             if layer.name == .background, !includeBackground { continue }
+
             let raster = try bitmap.raster(width: width, height: height, palette: palette ?? self.palette)
+
             if page == nil {
                 page = raster
             } else {
                 try page?.overlay(raster)
             }
         }
+
         return (page ?? SNRaster(width: width, height: height)).flattened()
     }
 }
 
+/// The page's initialiser that derives its text boxes from the stroke log.
 extension SNPage {
+    /// Creates a page from its parts, with the text boxes read out of `strokes`.
     public init(
         number: Int,
         id: String?,
@@ -115,10 +123,11 @@ extension SNPage {
         palette: SNPalette = .current,
         disabledAreas: [CGRect] = []
     ) {
-        self.init(number: number, id: id, template: template, orientation: orientation, size: size,
-                  layers: layers, layerInfo: layerInfo, strokes: strokes, skippedStrokes: skippedStrokes,
-                  recognition: recognition, recognitionArchive: recognitionArchive, disabledAreas: disabledAreas,
-                  metadata: metadata, palette: palette,
-                  textBoxes: strokes.compactMap(SNTextBox.init(stroke:)))
+        self.init(
+            number: number, id: id, template: template, orientation: orientation, size: size,
+            layers: layers, layerInfo: layerInfo, strokes: strokes, skippedStrokes: skippedStrokes,
+            recognition: recognition, recognitionArchive: recognitionArchive, disabledAreas: disabledAreas,
+            metadata: metadata, palette: palette,
+            textBoxes: strokes.compactMap(SNTextBox.init(stroke:)))
     }
 }

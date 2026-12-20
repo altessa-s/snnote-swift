@@ -12,12 +12,15 @@ import Testing
 
 /// What a file holds.
 private struct Expected {
+    /// The format version the file declares.
     let version: Int
+    /// The device the file was written for.
     let equipment: SNEquipment
     /// Strokes the page shows, per page.
     let drawn: [Int]
 }
 
+/// What each corpus file held when it was taken in, by file name.
 private let corpus: [String: Expected] = [
     "blank-a6x-3.15.27-shapes-rtr.note": Expected(version: 20_230_015, equipment: .a6x, drawn: [177]),
     "blank-a6x-3.15.27-two-pages.note": Expected(version: 20_230_015, equipment: .a6x, drawn: [159, 227]),
@@ -64,12 +67,16 @@ private let corpus: [String: Expected] = [
     "turkish-a6x-20230015-handwriting-erase.note": Expected(version: 20_230_015, equipment: .a6x, drawn: [152]),
 ]
 
+/// Every corpus file parses to the version, device and per-page drawn-stroke counts recorded for it.
 @Test func corpusParsesToWhatItHeldWhenTakenIn() throws {
     let urls = try Corpus.files()
     #expect(Set(urls.map(\.lastPathComponent)) == Set(corpus.keys))
+
     for url in urls {
         let name = url.lastPathComponent
+
         guard let expected = corpus[name] else { continue }
+
         let notebook = try SNParser.parse(Data(contentsOf: url))
         #expect(notebook.formatVersion == expected.version, "\(name)")
         #expect(notebook.equipment == expected.equipment, "\(name)")
@@ -102,11 +109,14 @@ func drawnStrokesMatchTheTabletsOwnExport(file: String, page: Int, ink: Int, dra
 @Test func everyLayerDecodesToItsSheet() throws {
     for url in try Corpus.files() {
         let notebook = try SNParser.parse(Data(contentsOf: url))
+
         for page in notebook.pages {
             for layer in page.layers {
                 guard let bitmap = layer.bitmap else { continue }
+
                 let width = Int(page.size.width)
                 let height = Int(page.size.height)
+
                 if bitmap.encoding == .png {
                     #expect(try bitmap.raster(width: width, height: height).gray.count == width * height)
                 } else {
@@ -135,31 +145,39 @@ func strokesLieOnTheirOwnInk(file: String) throws {
     let raster = try page.raster(includeBackground: false)
     var onInk = 0
     var total = 0
+
     for stroke in page.drawnStrokes where stroke.role == .ink && stroke.color.gray.map({ $0 < 250 }) == true {
         for point in stroke.points {
             total += 1
+
             if inkNear(point.position, in: raster) { onInk += 1 }
         }
     }
+
     #expect(total > 0)
     #expect(Double(onInk) / Double(total) > 0.98, "\(file): \(onInk) of \(total) points on ink")
 }
 
+/// Whether any pixel within two of `point` is covered.
 private func inkNear(_ point: CGPoint, in raster: SNRaster) -> Bool {
     let x = Int(point.x.rounded())
     let y = Int(point.y.rounded())
+
     for dy in -2...2 {
         for dx in -2...2 {
             let px = x + dx
             let py = y + dy
+
             if px >= 0, py >= 0, px < raster.width, py < raster.height, raster.gray[py * raster.width + px] < 250 {
                 return true
             }
         }
     }
+
     return false
 }
 
+/// A landscape page swaps its sheet's width and height.
 @Test func landscapePagesAreTurned() throws {
     let nomad = try Corpus.notebook("erase-n6-20230015-horizontal-1270.note")
     #expect(nomad.sheet == CGSize(width: 1404, height: 1872))
@@ -178,6 +196,7 @@ private func inkNear(_ point: CGPoint, in raster: SNRaster) -> Bool {
     #expect(try Corpus.notebook("demo-a5x-20230015-1to10.note").pages[0].palette == .current)
 }
 
+/// Layers come in the order the page declares, with their visibility from the layer table.
 @Test func layersStackInTheOrderThePageDeclares() throws {
     let page = try Corpus.notebook("test-a5x-20220011-old-pen-ids.note").pages[0]
     #expect(page.layers.map(\.name) == [.layer1, .main, .background])
@@ -188,11 +207,13 @@ private func inkNear(_ point: CGPoint, in raster: SNRaster) -> Bool {
     #expect(page.strokes.contains { $0.layer == 0 })
 }
 
+/// A notebook's templates are keyed by the name pages refer to them with.
 @Test func templatesAreCarriedByName() throws {
     let notebook = try Corpus.notebook("color-n6-20230015-unknown-palette.note")
-    #expect(Set(notebook.templates.keys) == [
-        "style_5mm_grid", "style_8mm_ruled_line", "style_task_list", "style_white",
-    ])
+    #expect(
+        Set(notebook.templates.keys) == [
+            "style_5mm_grid", "style_8mm_ruled_line", "style_task_list", "style_white",
+        ])
     let imported = try Corpus.notebook("render-n6-20230015-moonchild-user-bg.note").pages[0]
     #expect(imported.template == "user_7mm_lined")
     #expect(imported.layer(.background)?.bitmap?.encoding == .png)

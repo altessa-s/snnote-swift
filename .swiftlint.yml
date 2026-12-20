@@ -14,6 +14,9 @@ excluded:
   - SNNote.xcodeproj
 
 disabled_rules:
+  # Layout belongs to `swift format`, which puts the opening brace of a statement
+  # or signature that runs over several lines on a line of its own.
+  - opening_brace
   # Size and complexity. A reverse-engineered binary format is long because the
   # thing it describes is long: the parser walks a container, a stroke record
   # and a footer, and each walk is one function with the format's branches in

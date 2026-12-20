@@ -2,9 +2,9 @@
 // Use of this source code is governed by an MIT-style license that can be
 // found in the LICENSE file.
 
-// What a stroke record is, what it does, whether it is drawn and what it is
-// for: the four classifications a record carries, each read from its own
-// field.
+/// What a stroke record is, what it does, whether it is drawn and what it is
+/// for: the four classifications a record carries, each read from its own
+/// field.
 extension SNStroke {
     /// What the record is for, by its style number.
     ///
@@ -51,6 +51,7 @@ extension SNStroke {
         /// A name this version does not know, as written.
         case other(String)
 
+        /// Maps a stored type name, keeping an unknown one in `other`.
         init(name: String) {
             switch name {
             case "others": self = .freehand
@@ -77,8 +78,10 @@ extension SNStroke {
         case eraser
         /// A lasso loop (`-5`).
         case lasso
+        /// A number this version does not know.
         case other(Int32)
 
+        /// Maps the stored `preNum` number, keeping an unknown one in `other`.
         init(rawValue: Int32) {
             switch rawValue {
             case 5000: self = .ink
@@ -108,8 +111,10 @@ extension SNStroke {
         case deleted
         /// Erased whole (`-99`).
         case erased
+        /// A number this version does not know.
         case other(Int32)
 
+        /// Maps the stored `m_trailStatus` number, keeping an unknown one in `other`.
         init(rawValue: Int32) {
             switch rawValue {
             case 0: self = .live
@@ -122,6 +127,7 @@ extension SNStroke {
             }
         }
 
+        /// The `m_trailStatus` number as stored.
         public var rawValue: Int32 {
             switch self {
             case .live: 0
@@ -130,22 +136,26 @@ extension SNStroke {
             case .partiallyErased: -4
             case .deleted: -16
             case .erased: -99
-            case let .other(value): value
+            case .other(let value): value
             }
         }
     }
 }
 
+/// Equality and hashing for the kind, written out by hand.
 extension SNStroke.Kind {
+    /// Whether two kinds are the same, comparing the name of an unknown one.
     public static func == (a: SNStroke.Kind, b: SNStroke.Kind) -> Bool {
         switch (a, b) {
         case (.freehand, .freehand), (.straightLine, .straightLine), (.headingBox, .headingBox),
-             (.frame, .frame), (.star, .star): true
-        case let (.other(x), .other(y)): x == y
+            (.frame, .frame), (.star, .star):
+            true
+        case (.other(let x), .other(let y)): x == y
         default: false
         }
     }
 
+    /// Hashes the kind, with the name of an unknown one.
     public func hash(into hasher: inout Hasher) {
         switch self {
         case .freehand: hasher.combine("others")
@@ -153,53 +163,63 @@ extension SNStroke.Kind {
         case .headingBox: hasher.combine("0001")
         case .frame: hasher.combine("0000")
         case .star: hasher.combine("fiveStarsSignal")
-        case let .other(name): hasher.combine("other:" + name)
+        case .other(let name): hasher.combine("other:" + name)
         }
     }
 }
 
+/// Equality and hashing for the role, written out by hand.
 extension SNStroke.Role {
+    /// Whether two roles are the same, comparing the number of an unknown one.
     public static func == (a: SNStroke.Role, b: SNStroke.Role) -> Bool {
         switch (a, b) {
         case (.ink, .ink), (.derived, .derived), (.eraser, .eraser), (.lasso, .lasso): true
-        case let (.other(x), .other(y)): x == y
+        case (.other(let x), .other(let y)): x == y
         default: false
         }
     }
 
+    /// Hashes the role, with the number of an unknown one.
     public func hash(into hasher: inout Hasher) {
         switch self {
         case .ink: hasher.combine(0)
         case .derived: hasher.combine(1)
         case .eraser: hasher.combine(2)
         case .lasso: hasher.combine(3)
-        case let .other(value):
+        case .other(let value):
             hasher.combine(4)
             hasher.combine(value)
         }
     }
 }
 
+/// Equality and hashing for the status, written out by hand.
 extension SNStroke.Status {
+    /// Whether two statuses are the same, comparing the number of an unknown one.
     public static func == (a: SNStroke.Status, b: SNStroke.Status) -> Bool {
         a.rawValue == b.rawValue
     }
 
+    /// Hashes the status, with the number of an unknown one.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(rawValue)
     }
 }
 
+/// Equality and hashing for the category, written out by hand.
 extension SNStroke.Category {
+    /// Whether two categories are the same, comparing the style number of an unknown one.
     public static func == (a: SNStroke.Category, b: SNStroke.Category) -> Bool {
         switch (a, b) {
         case (.ordinary, .ordinary), (.heading, .heading), (.textBox, .textBox), (.link, .link),
-             (.pictureLink, .pictureLink), (.textLink, .textLink): true
-        case let (.other(x), .other(y)): x == y
+            (.pictureLink, .pictureLink), (.textLink, .textLink):
+            true
+        case (.other(let x), .other(let y)): x == y
         default: false
         }
     }
 
+    /// Hashes the category, with the style number of an unknown one.
     public func hash(into hasher: inout Hasher) {
         switch self {
         case .ordinary: hasher.combine(0)
@@ -208,7 +228,7 @@ extension SNStroke.Category {
         case .link: hasher.combine(3)
         case .pictureLink: hasher.combine(4)
         case .textLink: hasher.combine(5)
-        case let .other(value):
+        case .other(let value):
             hasher.combine(6)
             hasher.combine(value)
         }

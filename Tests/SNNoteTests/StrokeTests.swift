@@ -10,6 +10,7 @@ import Testing
 // The stroke record decoded field by field, against pages that isolate one
 // tool, colour or width each.
 
+/// The corpus file with one stroke per tool, colour and width.
 private let isolation = "stroke-n5-20260016-isolation-tools-colors-widths.note"
 
 /// Page 2: one stroke per tool — needle point, ink pen, marker, calligraphy.
@@ -53,6 +54,7 @@ private let isolation = "stroke-n5-20260016-isolation-tools-colors-widths.note"
     #expect(markers.allSatisfy { $0.color.rawValue == 81 && $0.color.gray == 201 && $0.color.isMarkerForm })
 }
 
+/// Stroke kinds are read from each record's type name.
 @Test func strokeKindsAreNamedByTheRecord() throws {
     // A heading's box: two points, opposite corners.
     let headings = try Corpus.notebook("heading-n5-20260016-backgrounds-marker.note").pages[1].strokes
@@ -99,6 +101,7 @@ private let isolation = "stroke-n5-20260016-isolation-tools-colors-widths.note"
     #expect(pieces.allSatisfy { !$0.contour.isEmpty })
 }
 
+/// Removal statuses are read from each record and counted.
 @Test func removalStatusesAreDecoded() throws {
     let deleted = try Corpus.notebook("color-n6-20230015-unknown-palette.note").pages[0].strokes
     #expect(deleted.filter { $0.status == .deleted }.count == 33)
@@ -112,9 +115,12 @@ private let isolation = "stroke-n5-20260016-isolation-tools-colors-widths.note"
 /// centreline's widened by about half the stroke.
 @Test func theOutlineSurroundsTheCentreline() throws {
     let page = try Corpus.notebook("blank-n5-20230015-manta.note").pages[0]
+
     for stroke in page.drawnStrokes {
         let outline = stroke.contour.flatMap { $0 }
+
         guard !outline.isEmpty, stroke.points.count > 1 else { continue }
+
         let line = box(stroke.points.map(\.position))
         let ring = box(outline)
         let slack = Double(stroke.thickness) / 100 + 2
@@ -125,6 +131,7 @@ private let isolation = "stroke-n5-20260016-isolation-tools-colors-widths.note"
 /// The box the record declares agrees with its centreline.
 @Test func theDeclaredBoundsHoldTheCentreline() throws {
     let page = try Corpus.notebook("turkish-a6x-20230015-handwriting-erase.note").pages[0]
+
     for stroke in page.drawnStrokes where stroke.points.count > 1 {
         let line = box(stroke.points.map(\.position))
         #expect(stroke.bounds.insetBy(dx: -2, dy: -2).contains(line), "stroke \(stroke.id)")
@@ -135,14 +142,18 @@ private let isolation = "stroke-n5-20260016-isolation-tools-colors-widths.note"
 /// page.
 @Test func strokesNameTheirPage() throws {
     let notebook = try Corpus.notebook("demo-a5x-20230015-1to10.note")
+
     for page in notebook.pages {
         #expect(page.strokes.allSatisfy { $0.pageNumber == page.number })
     }
 }
 
+/// The bounding box of `points`, or `.null` when there are none.
 private func box(_ points: [CGPoint]) -> CGRect {
     let xs = points.map(\.x)
     let ys = points.map(\.y)
+
     guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return .null }
+
     return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
 }
