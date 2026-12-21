@@ -162,7 +162,18 @@ private let layersDense = "layers-dense-n6-20260016.note"
     let hidden = try #require(page.layer(.layer2))
     #expect(!hidden.isStacked)
     #expect(!hidden.isVisible)
-    #expect(hidden.bitmap != nil)
+    // The hidden layer's bitmap is still a full page of the tablet's RLE,
+    // and decoding it gives its six strokes' ink on a transparent ground.
+    let bitmap = try #require(hidden.bitmap)
+    #expect(bitmap.encoding == .rattaRLE)
+    // The size is the page's own, as the file declares it, not a number
+    // chosen here; the layer is decoded at it.
+    #expect(page.size == CGSize(width: 1404, height: 1872))
+    let ink = try bitmap.raster(width: Int(page.size.width), height: Int(page.size.height))
+    #expect(ink.pixel(x: 0, y: 0)?.alpha == 0)
+    #expect(ink.pixel(x: 1040, y: 1170)?.gray == 207)
+    #expect(ink.pixel(x: 1040, y: 1170)?.alpha == 255)
+    #expect(ink.alpha.filter { $0 > 0 }.count == 21472)
     #expect(page.layer(.layer1)?.isVisible == true)
 
     // Its strokes are in the log and not on the page.

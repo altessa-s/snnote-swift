@@ -11,12 +11,18 @@ import Testing
 // The raster's own API: building one, reading a pixel, stacking, and handing
 // it to the platform as an image.
 
-/// A raster refuses planes whose sizes do not match its width and height.
-@Test func aRasterRefusesPlanesOfTheWrongSize() {
+/// A raster refuses planes whose sizes do not match its width and height, and
+/// keeps planes that match exactly as it was given them.
+@Test func aRasterRefusesPlanesOfTheWrongSize() throws {
     #expect(SNRaster(width: 2, height: 2, gray: [0, 0, 0], alpha: [255, 255, 255, 255]) == nil)
     #expect(SNRaster(width: -1, height: 2, gray: [], alpha: []) == nil)
     #expect(SNRaster(width: Int.max, height: 2, gray: [], alpha: []) == nil)
-    #expect(SNRaster(width: 2, height: 1, gray: [1, 2], alpha: [255, 255]) != nil)
+
+    // Planes that match are kept as given, pixel for pixel.
+    let raster = try #require(SNRaster(width: 2, height: 1, gray: [1, 2], alpha: [255, 128]))
+    #expect(raster.width == 2 && raster.height == 1)
+    #expect(raster.gray == [1, 2])
+    #expect(raster.alpha == [255, 128])
 }
 
 /// A raster whose pixel count overflows is empty.
