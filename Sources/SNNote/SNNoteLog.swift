@@ -47,17 +47,17 @@ public enum SNNoteLog {
     /// Name the sink for this process. Once, at its start, from the
     /// composition root; a later call replaces the earlier one.
     public static func install(_ sink: @escaping Sink) {
-        replaceSink(with: sink)
+        replace(with: sink)
     }
 
     /// Go back to silence. For a test that installed a sink and must not leave
     /// it behind for the next one.
     public static func silence() {
-        replaceSink(with: nil)
+        replace(with: nil)
     }
 
     /// Swaps the installed sink and tells the C library to log through it, or to go silent when the sink is `nil`.
-    private static func replaceSink(with sink: Sink?) {
+    private static func replace(with sink: Sink?) {
         var previous = sink
         installed.withLock { current in
             swap(&current, &previous)
