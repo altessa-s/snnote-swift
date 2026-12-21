@@ -1,19 +1,17 @@
 # SNNote
 
-The Supernote notebook format, read: the `.note` container (and `.mark`, which shares it), its pages and layers, the `RATTA_RLE`
-bitmaps the tablet draws, the vector strokes behind them, headings, keywords, links, and what the tablet recognised in the
-handwriting. Reading only — nothing here draws a stroke, and nothing here has heard of the cloud.
+A reader for Supernote notebooks: the `.note` container (and `.mark`, which shares it), its pages and layers, the `RATTA_RLE`
+bitmaps the tablet draws, the vector strokes behind them, headings, keywords, links, and the handwriting the tablet recognised.
+The package only reads; it does not draw strokes.
 
 SNNote is a Swift binding to [snnote-lib v1.0.1](https://github.com/altessa-s/snnote-lib/tree/v1.0.1).
 Consumers can build the vendored C23 sources through SwiftPM or link the dynamic `SNNote.xcframework`.
 
 ## Why it exists
 
-A notebook on disk holds the same handwriting twice. Each page stores the tablet's own bitmaps — what it shows, at the screen's
-resolution — and, beside them, the pen's log: every motion in vector form, erased and moved strokes included, with the tablet's
-verdict on each. A thumbnail wants the first; anything that scales, searches or converts wants the second. Both are in an
-undocumented container, and a parser that a viewer, a converter and a sync client all have to reach has no business living inside
-any one of them.
+A notebook holds the same handwriting twice. Each page stores the tablet's own bitmaps, at the screen's resolution, and beside them
+the pen's log: every motion in vector form, erased and moved strokes included, with the tablet's verdict on each. A thumbnail needs
+the bitmaps; anything that scales, searches or converts needs the log.
 
 ## What it depends on
 
@@ -29,20 +27,19 @@ The upstream MIT licence and copyright notice ship in the source target and the 
 
 ## Design
 
-**Read, do not draw.** The package decodes what is stored. It stacks a page's stored bitmaps, because that is how the tablet shows a
-page and the stored codes leave nothing to interpret, but it does not rasterise strokes: widths, nibs and anti-aliasing are a
-renderer's.
+Read, do not draw. The package decodes what is stored. It stacks a page's stored bitmaps, as the tablet does, but it does not
+rasterise strokes: widths, nibs and anti-aliasing belong to a renderer.
 
-**The file says what the page shows.** A stroke log is every motion of the pen. Which of them the page still shows is not worked out
-by replaying the eraser — an eraser record and a selection record of the same shape mean opposite things — but read from the record:
-`SNStroke.status` is the tablet's own verdict, and `isDrawn` applies it.
+The file says what the page shows. A stroke log is every motion of the pen. Which of them the page still shows is not worked out by
+replaying the eraser (an eraser record and a selection record of the same shape mean opposite things). `SNStroke.status` is the
+tablet's own verdict, and `isDrawn` applies it.
 
-**A notebook that will not wholly parse is not a lost notebook.** A stroke record that will not read is stepped over by its declared
-length and counted in `SNPage.skippedStrokes`; a page that will not read is counted in `SNNotebook.skippedPages`. Only a file that
-is not a notebook at all, or whose map of itself is gone, throws.
+A notebook that will not wholly parse is still returned. A stroke record that will not read is stepped over by its declared length
+and counted in `SNPage.skippedStrokes`; a page that will not read is counted in `SNNotebook.skippedPages`. Only a file that is not a
+notebook at all, or whose map is gone, throws.
 
-**A count the file declares is a declaration.** Every `u32` count is checked against the bytes behind it before anything is
-reserved, and every coordinate the file gives is computed in a type that cannot overflow.
+Every `u32` count is checked against the bytes behind it before anything is reserved, and coordinates are computed in types that
+cannot overflow.
 
 ## Reading
 
@@ -95,8 +92,7 @@ The sink receives the message text and severity supplied by snnote-lib. A skippe
 `error` callback with the text `stroke record does not read`. The page reports the skipped count.
 
 Two levels: a piece of the notebook was lost (`error`), or the file held something this version does not know and read past
-(`debug`). Nothing in a message is ever the user's: every value is a count, an offset, a key name or a raw number. The handwriting,
-the recognised text and the file names never reach a sink (`LoggingTests` holds a Turkish page to that).
+(`debug`). Messages hold only counts, offsets, key names and raw numbers. Handwriting, recognised text and file names never reach a sink (`LoggingTests` holds a Turkish page to that).
 
 `SNNoteLog.silence()` removes the sink and restores the default silence.
 
@@ -114,7 +110,7 @@ targets: [
 ]
 ```
 
-`package:` is the package's identity — the repository or directory name, `snnote-swift` — not the `name:` in its manifest.
+`package:` is the package's identity, the repository or directory name `snnote-swift`, not the `name:` in its manifest.
 
 **As a binary.** `Scripts/build-xcframework.sh` produces `build/SNNote.xcframework` — dynamic, macOS (arm64, x86_64), iOS (arm64)
 and the iOS simulator (arm64, x86_64), each slice checked — and the release workflow attaches it to a tag with its checksum:
@@ -125,17 +121,16 @@ Scripts/build-xcframework.sh ../some-app/Frameworks # and install it there too
 ```
 
 A binary module carries no testability, so a consumer's tests see the public API only. Every public enum with cases is `@frozen`,
-so a consumer's exhaustive `switch` breaks on a new case rather than falling into `@unknown default`; and every one of them with an
-associated value spells out its `==` and `hash(into:)`, because a synthesised witness is internal and absent from a binary
-framework's symbol table — the comparison then links in a release build and fails to in a debug one.
+so a consumer's exhaustive `switch` breaks on a new case rather than falling into `@unknown default`. Every one with an associated
+value spells out its `==` and `hash(into:)`, because a synthesised witness is internal and absent from a binary framework's symbol
+table.
 
 ## What it does not read
 
 - The first generation's container, `SN_FILE_ASA_…` (A5, A6): named as `unsupportedFormat`, not misread.
 - The inside of `RECOGNFILE`, MyScript's working archive: handed over as stored.
 - `EXTERNALLINKINFO` and `IDTABLE`: kept as stored. `docs/FORMAT.md` §10 lists what is decoded.
-- Colour: every device the format has been written by is greyscale, and the stored codes say nothing else. A colour device would
-  be the first to need a new palette.
+- Colour: the stored codes are greyscale.
 
 ## Tests
 
@@ -178,21 +173,20 @@ level; a page over an imported PNG template is held to four, because the convert
 SNNOTE_CORPUS="$HOME/…/Supernote/Note:$HOME/…/other" swift test -c release
 ```
 
-Colon-separated directories, searched recursively. The files stay where their owner keeps them: private handwriting does not belong
-in a repository, so these tests assert that every part reads and — with `SNNOTE_NOTELIB_CONTAINER` set as well — that every page
-matches the Private Cloud's render, and nothing about the content.
+Colon-separated directories, searched recursively. The files stay outside the repository. The tests assert that every part reads and,
+with `SNNOTE_NOTELIB_CONTAINER` set as well, that every page matches the Private Cloud's render. They assert nothing about the content.
 
 Release builds are worth it for the two opt-in suites: they decode every layer of every page, five megapixels a layer on a Manta.
 
-CI (`.github/workflows/ci.yml`) runs on every push to `main` and `develop` and on every pull request: the release tests, an Address Sanitizer run,
-SwiftLint `--strict`, and the xcframework built the way a release builds it. The two opt-in suites skip themselves there — a runner
-has neither a Private Cloud nor anybody's notebooks — and `GoldenRasterTests` carries their answer instead. After a change meant to
-move pixels, check against the converter again and record new digests: `SNNOTE_RECORD_GOLDEN=1 swift test --filter everyPageDecodesToTheCheckedPixels`.
+CI (`.github/workflows/ci.yml`) runs on every push to `main` and `develop` and on every pull request: the release tests, an Address
+Sanitizer run, SwiftLint `--strict`, and the xcframework build. The two opt-in suites skip themselves there, and `GoldenRasterTests`
+carries their result. After a change meant to move pixels, check against the converter again and record new digests:
+`SNNOTE_RECORD_GOLDEN=1 swift test --filter everyPageDecodesToTheCheckedPixels`.
 
 ## Branches and releases
 
-Development happens on `develop`. Releases are tagged on `main`, starting with `v1.0.0`.
-The workflow also accepts tags without the `v` prefix and marks tags with a hyphen as pre-releases.
+Development happens on `develop`. Releases are tagged on `main`. The release workflow also accepts tags without the `v` prefix and
+marks tags with a hyphen as pre-releases.
 
 ```sh
 git tag v1.0.0
