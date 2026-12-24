@@ -21,16 +21,21 @@ public struct SNMetadata: Sendable, Hashable {
     /// The pairs in file order, repeats included.
     public let entries: [Entry]
 
+    /// One `KEY:value` pair.
     public struct Entry: Sendable, Hashable {
+        /// The key, as stored.
         public let key: String
+        /// The value, as stored.
         public let value: String
 
+        /// Creates a pair from its key and value.
         public init(key: String, value: String) {
             self.key = key
             self.value = value
         }
     }
 
+    /// Creates a block from its pairs, in file order.
     public init(entries: [Entry]) {
         self.entries = entries
     }
@@ -54,39 +59,52 @@ public struct SNMetadata: Sendable, Hashable {
         var entries: [Entry] = []
         let raw = [UInt8](bytes)
         var index = 0
+
         while index < raw.count {
             guard raw[index] == UInt8(ascii: "<") else {
                 index += 1
                 continue
             }
+
             var colon = index + 1
+
             while colon < raw.count, raw[colon] != UInt8(ascii: ":"), raw[colon] != UInt8(ascii: "<"),
-                  raw[colon] != UInt8(ascii: ">") {
+                raw[colon] != UInt8(ascii: ">")
+            {
                 colon += 1
             }
+
             guard colon < raw.count, raw[colon] == UInt8(ascii: ":") else {
                 index = colon
                 continue
             }
+
             var close = colon + 1
+
             while close < raw.count, raw[close] != UInt8(ascii: ">"), raw[close] != UInt8(ascii: "<") {
                 close += 1
             }
+
             guard close < raw.count, raw[close] == UInt8(ascii: ">") else {
                 index = close
                 continue
             }
+
             let key = String(decoding: raw[(index + 1)..<colon], as: UTF8.self)
             let value = String(decoding: raw[(colon + 1)..<close], as: UTF8.self)
+
             if !key.isEmpty {
                 entries.append(Entry(key: key, value: value))
             }
+
             index = close + 1
         }
+
         self.entries = entries
     }
 }
 
+/// Helpers for reading the footer's text fields.
 extension String {
     /// `none` and `0` are how the format spells "not set" in a text field.
     var unlessUnset: String? {

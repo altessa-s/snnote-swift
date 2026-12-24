@@ -11,6 +11,7 @@ import Foundation
 /// it — the tablet's own rendering, the thing it shows — while the strokes
 /// that made the drawing layers live in the page's stroke log.
 public struct SNLayer: Sendable, Hashable {
+    /// Which of the five slots this is.
     public let name: Name
     /// The layer's picture, or `nil` when the layer stores none.
     public let bitmap: SNBitmap?
@@ -30,9 +31,11 @@ public struct SNLayer: Sendable, Hashable {
     public var isVisible: Bool {
         guard isStacked else { return false }
         guard let info else { return true }
+
         return info.isVisible && !info.isDeleted
     }
 
+    /// Creates a layer from its parts.
     public init(name: Name, bitmap: SNBitmap?, info: SNLayerInfo?, metadata: SNMetadata, isStacked: Bool = true) {
         self.name = name
         self.bitmap = bitmap
@@ -47,12 +50,18 @@ public struct SNLayer: Sendable, Hashable {
     /// point.
     @frozen
     public enum Name: Sendable, Hashable, CaseIterable {
+        /// The main layer, `MAINLAYER`.
         case main
+        /// The first drawing layer, `LAYER1`.
         case layer1
+        /// The second drawing layer, `LAYER2`.
         case layer2
+        /// The third drawing layer, `LAYER3`.
         case layer3
+        /// The background, `BGLAYER`, which holds the template.
         case background
 
+        /// Maps a page's layer key to a slot, or `nil` for a key that names none.
         public init?(key: String) {
             switch key {
             case "MAINLAYER": self = .main
@@ -64,6 +73,7 @@ public struct SNLayer: Sendable, Hashable {
             }
         }
 
+        /// The key a page names this slot with.
         public var key: String {
             switch self {
             case .main: "MAINLAYER"
@@ -95,12 +105,16 @@ public struct SNLayerInfo: Sendable, Hashable {
     public let layerID: Int
     /// The name the panel shows.
     public let name: String
+    /// Whether this is the background layer.
     public let isBackground: Bool
+    /// Whether the panel shows the layer.
     public let isVisible: Bool
+    /// Whether the user deleted the layer.
     public let isDeleted: Bool
     /// The layer the pen was on when the page was last edited.
     public let isCurrent: Bool
 
+    /// Creates the panel's entry for one layer.
     public init(layerID: Int, name: String, isBackground: Bool, isVisible: Bool, isDeleted: Bool, isCurrent: Bool) {
         self.layerID = layerID
         self.name = name

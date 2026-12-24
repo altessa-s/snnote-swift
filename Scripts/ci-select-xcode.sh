@@ -1,8 +1,6 @@
 #!/bin/bash
 # Copyright 2026 ALTESSA SOLUTIONS INC.
-# Use of this source code is governed by an MIT-style license that can be
-# found in the LICENSE file.
-
+# SPDX-License-Identifier: MIT
 # Select the newest Xcode installed on a CI runner.
 #
 # `Package.swift` asks for tools 6.3, and a runner image whose default Xcode is
@@ -12,7 +10,8 @@
 #
 # A script and not three copies in the workflows. The rule for choosing an
 # Xcode is the kind of thing that changes once and has to change everywhere,
-# and it was already written out three times.
+# and there are already three places that ask for it — both jobs of CI that
+# compile, and the release.
 #
 # CI only: it runs `sudo xcode-select`, which is a machine-wide change no local
 # build should make behind anyone's back.

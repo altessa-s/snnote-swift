@@ -69,16 +69,16 @@ gives it only by naming the device.
 | `APPLY_EQUIPMENT` | Device | Portrait sheet |
 |---|---|---|
 | `A5X`, `A6X` | A5X, A6X | 1404 × 1872 |
-| `N6` | Nomad (A6X2) | 1404 × 1872 |
-| `N5` | Manta (A5X2) | 1920 × 2560 |
+| `N6`, `A6X2` | Nomad (A6X2) | 1404 × 1872 |
+| `N5`, `A5X2` | Manta (A5X2) | 1920 × 2560 |
 
 Devices are also numbered: A5 0, A6 1, A6X 2, A5X 3, Nomad 4, Manta 5. A page made on another device than the notebook's names it
-in its own `PAGEMACHINETYPE`, by number or by name, and keeps that device's sheet.
+in its own `PAGEMACHINETYPE`, by number or by name, and keeps that device's sheet. There `0` names the A5 (1404 × 1872), not "not set".
 
 An RLE stream carries no dimensions but does carry a pixel count, so the sheet of an unknown device — or of a page whose bitmap does
-not cover the notebook's sheet — can be measured: the known sheet the stream covers exactly is the one.
+not cover the notebook's sheet — can be measured: the known sheet the stream covers exactly is the one. Inference uses only the ordinary `0x4000` block length, never the blank-template fallback.
 
-A page's `ORIENTATION`: `1000` and `1180` are portrait, `1090` and `1270` landscape. A landscape page's bitmaps are stored turned:
+A page's `ORIENTATION`: missing, `0`, `1000` and `1180` are portrait, `1090` and `1270` landscape. A landscape page's bitmaps are stored turned:
 width and height swapped.
 
 ## 4. Page and layers
@@ -92,7 +92,7 @@ The page block:
 | `PAGEID` | the page's identity, which links point at |
 | `LAYERSEQ` | the stack, top first, e.g. `LAYER1,MAINLAYER,BGLAYER`; a hidden layer is left out of it, though its block and bitmap stay |
 | `MAINLAYER`, `LAYER1`–`LAYER3`, `BGLAYER` | the layers' blocks |
-| `LAYERINFO` | the layer table — JSON with every `:` written `#`, or the JSON in base64 |
+| `LAYERINFO` | the layer table — JSON with the `"#` sequence standing for `":` (hashes elsewhere remain literal), or standard JSON in base64 (UTF-8, UTF-16 or UTF-32) |
 | `TOTALPATH` | the stroke log (§6) |
 | `RECOGNTEXT` | the recognised text (§9) |
 | `RECOGNFILE` | a ZIP of the recognition engine's working files |
@@ -122,7 +122,7 @@ Pairs of bytes: a code and a length.
 - a length below `0x80` is a run of `length + 1` pixels;
 - `0xFF` is a run of `0x4000`;
 - anything else is *held* until the next pair. If that pair repeats the code, the two combine into
-  `1 + next + ((held & 0x7F) + 1) << 7`; if not, the held run stands alone, `((held & 0x7F) + 1) << 7`;
+  `1 + next + (((held & 0x7F) + 1) << 7)`; if not, the held run stands alone, `((held & 0x7F) + 1) << 7`;
 - a held length that ends the stream is cut to the largest `((x & 0x7F) + 1) << k`, `k = 7…0`, that fits what is left of the
   sheet.
 
@@ -186,18 +186,18 @@ A record is read field by field as far as its length allows, and stepped over by
 
 ```
 header             208 bytes
-disableAreaList    u32 n + n × 24
+disabled areas     u32 n + n × 24
 points             u32 n + n × 8      (y, x) u32 pairs, digitiser units
 pressures          u32 n + n × 2      u16
 angles             u32 n + n × 4
-flagDraw           u32 n + n × 1
-epaPoints          u32 n + n × 8
-epaGrays           u32 n + n × 4
+draw flags         u32 n + n × 1
+epa points         u32 n + n × 8
+epa greys          u32 n + n × 4
 status block       52 bytes
-controlNums        u32 n + n × 4
+control numbers    u32 n + n × 4
 group block        10 bytes
-pointContour       u32 rings; per ring u32 n + n × (f32 x, f32 y) — page pixels
-entries            u32 n + n × 20      (n × 16 + 4 on …0011 files)
+contour            u32 rings; per ring u32 n + n × (f32 x, f32 y) — page pixels
+entries            u32 n + n × 20      (also n × 16 + 4, or n × 16)
 13 bytes           a double (1.0), a u32, a byte
 u32 m + m × 4
 u32 width, height  the sheet the record was made on (1404 × 1872 on heading and link records on every device)
@@ -207,33 +207,37 @@ u32 length + bytes the record's fields: comma-separated base64, or `none`
 …                  more strings and counters, depending on the firmware
 ```
 
+Tail layout is selected by probing the known sheet dimensions after each of the three candidate strides, not solely by format version. Counts at or above 1,048,576 are not probed. A damaged contour retains the stroke but suppresses tail probing, except that a declared contour allocation exceeding the entire parse budget rejects and counts the stroke.
+
 The header:
 
 | Offset | Field | |
 |---|---|---|
-| 0 | `penType` i32 | the tool, §6.1 |
-| 4 | `penColor` u32 | the colour, §6.2 |
-| 8 | `m_thickness` u32 | width in hundredths of a pixel: 400 is a 4 px line |
-| 28 | `pageNum` u32 | the page, from 1 |
-| 40 | `preNum` i32 | the record's role, §6.3 |
-| 44 | `layer` u32 | the layer: 0 main, 1–3 the others |
-| 48 | `predictName` char[52] | the record's kind, §6.4 |
-| 100 | `upLeftPoint` i32 × 2 | box corner, page pixels |
-| 108 | `keyPoint` i32 × 2 | box centre |
-| 116 | `downRightPoint` i32 × 2 | box corner |
-| 128 | `maxY` u32 | digitiser range along the sheet's height |
-| 132 | `maxX` u32 | range along its width |
+| 0 | pen type i32 | the tool, §6.1 |
+| 4 | pen colour u32 | the colour, §6.2 |
+| 8 | thickness u32 | width in hundredths of a pixel: 400 is a 4 px line |
+| 28 | page number u32 | the page, from 1 |
+| 40 | role i32 | the record's role, §6.3 |
+| 44 | layer u32 | the layer: 0 main, 1–3 the others |
+| 48 | kind char[52] | the record's kind, §6.4 |
+| 100 | upper-left i32 × 2 | box corner, page pixels |
+| 108 | key point i32 × 2 | box centre |
+| 116 | lower-right i32 × 2 | box corner |
+| 128 | max y u32 | digitiser range along the sheet's height |
+| 132 | max x u32 | range along its width |
 | 136 | document name char[52] | `superNoteNote` on a notebook's ink, `superNoteDocument` on a `.mark`'s |
 
-The status block: `m_trailStatus` i32 (§6.5), `m_copy` i32 (the operation: erasers 601–603, lasso 604, heading box 400, link frame
-500, ink 0/97/99), `m_trailNumInPage` i32 (the stroke's number on its page), then the lasso's shift angles and rectangles.
+The status block: status i32 (§6.5), operation i32 (erasers 601–603, lasso 604, heading box 400, link frame
+500, ink 0/97/99), the stroke's number on its page i32, then the lasso's shift angles and rectangles.
 
 ### Coordinates
 
 ```
-y = rawY / (maxY / sheet height)
-x = sheet width − rawX / (maxX / sheet width)
+y = rawY / (max y / sheet height)
+x = sheet width − rawX / (max x / sheet width)
 ```
+
+For a zero max y, scaleY is 1. For a zero max x, scaleX reuses scaleY. These fallbacks apply before the formulas above.
 
 The digitiser's x axis runs right to left. The range is 11864 × 15819 on a Nomad (8.45 units/px), 16224 × 21632 on a Manta,
 15725 × 20967 on older A5X files (11.2 units/px), and on some records of the oldest files the sheet's own pixel size, a scale of
@@ -245,7 +249,7 @@ carries the width that pressure and tilt gave the stroke along its length.
 
 ### 6.1. Tool
 
-| `penType` | Tool |
+| Pen type | Tool |
 |---|---|
 | 1 | ink pen (older firmware); also the Nomad-era eraser, in colour 255 |
 | 3 | area eraser |
@@ -263,18 +267,18 @@ carries the width that pressure and tilt gave the stroke along its length.
 A grey level: 0, 157, 201, 254; the marker writes `+1` (1, 158, 202); 255 is reserved for an eraser's motion. The `…0011` format
 stores the greys as ids: 48 and 80 (49 and 81 for the marker), drawn as 157 and 201.
 
-### 6.3. Role (`preNum`)
+### 6.3. Role
 
 `5000` ink, `0` derived geometry (a heading's box, a link's frame, a ruled line), `-1`/`-2`/`-4` an eraser's motion, `-5` a lasso
 loop.
 
-### 6.4. Kind (`predictName`)
+### 6.4. Kind
 
 `others` freehand; `straightLine` a ruled line, its two points the ends; `0001` a heading's background, its two points opposite
 corners of a filled box (its look is in `TITLESTYLE`, §7); `0000` the frame of a link or a text box, five points closing a
 rectangle — the style (§6.6) says which; `fiveStarsSignal` a star.
 
-### 6.5. Status (`m_trailStatus`)
+### 6.5. Status
 
 Whether the tablet draws the record: negative is not drawn.
 
@@ -288,7 +292,7 @@ Whether the tablet draws the record: negative is not drawn.
 | `-99` | erased whole |
 
 What is drawn: a status that is not negative, a role that is not an eraser or a lasso, a kind that is not a frame, a colour
-that is not 255, a tool that is not 3/4/9, and a style that is not a text box's or a link's (§6.6).
+that is not 255, a tool that is not -3/3/4/9, and a style that is not a text box's or a link's (§6.6).
 
 ### 6.6. Style
 
@@ -377,8 +381,31 @@ physical millimetres from the top-left corner: ≈ 11.8 px/mm on the A6X, Nomad 
 
 ## 10. What this package reads
 
-Decoded: everything in §1–§9, except what follows.
+The public model exposes container metadata, pages, layers, bitmap payloads, strokes and pressure arrays, contours, derived text boxes, annotations, recognition and highlights. Disabled stroke entries, angles, draw flags, epa arrays, controls and uninterpreted tail blocks are traversed but not surfaced.
 
 Kept as stored, not decoded: `EXTERNALLINKINFO`, `IDTABLE`, the inside of `RECOGNFILE`.
 
 Not read: the `SN_FILE_ASA_…` container.
+
+PNG and JPEG bitmaps are decoded with ImageIO; this package does not encode images. Text keys are compared bytewise; canonically equivalent Unicode spellings remain different keys.
+
+Compressed stroke logs must expand to exactly the declared length. An LZ4 payload that expands beyond that length is rejected, never truncated.
+
+Rectangles, disabled areas and font sizes accept finite ASCII decimal numbers only; `nan`, `inf`, `infinity` and hexadecimal spellings are rejected.
+
+### Storage limits and recovery
+
+The parser counts live owner storage, arena capacity and headers, cache tables,
+and temporary decoding storage against 1 MiB plus 128 times the input size.
+Accumulated exhaustion returns `SNParseError.malformed` without publishing a notebook.
+A single declared expansion, ring count or point count whose storage alone
+exceeds that entire budget is malformed content, rejected before allocation.
+An unreadable log is omitted and counts one skipped stroke; an unreadable
+record counts one skipped stroke. An ordinary unreadable outline preserves its readable
+centreline and emits a diagnostic. Unreadable pages are skipped and counted;
+unreadable annotations are omitted. Actual allocation failure always fails the
+whole parse.
+
+Every page bitmap uses the palette stored on its notebook, selected once by
+format version. Link display text drops one leading decoded UTF-8 byte-order
+mark; target paths and URLs preserve it.

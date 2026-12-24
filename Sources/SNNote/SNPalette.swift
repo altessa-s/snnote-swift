@@ -28,11 +28,13 @@ public struct SNPalette: Sendable, Hashable {
         /// a layer's empty pixels show whatever is beneath them.
         public let isOpaque: Bool
 
+        /// Creates an ink from its luminance and coverage.
         public init(gray: UInt8, isOpaque: Bool) {
             self.gray = gray
             self.isOpaque = isOpaque
         }
 
+        /// An ink that covers nothing, for a layer's empty pixels.
         public static let transparent = Ink(gray: 255, isOpaque: false)
     }
 
@@ -43,12 +45,15 @@ public struct SNPalette: Sendable, Hashable {
     /// greys or cut.
     public init(inks: [Ink]) {
         var table = Array(inks.prefix(256))
+
         while table.count < 256 {
             table.append(Ink(gray: UInt8(table.count), isOpaque: true))
         }
+
         self.inks = table
     }
 
+    /// The appearance of `code`.
     public func ink(for code: UInt8) -> Ink {
         inks[Int(code)]
     }
@@ -57,12 +62,15 @@ public struct SNPalette: Sendable, Hashable {
     /// codes are drawn in the pen's greys. Every other code is no colour at
     /// all, and covers nothing.
     public static let legacy = SNPalette(sn_palette_legacy())
+    /// Files from format 15: the code is the grey itself, with the marker's codes offset by one.
     public static let current = SNPalette(sn_palette_current())
 
+    /// The palette that reads files of the given format version.
     public static func forFormat(_ version: Int) -> SNPalette {
         SNPalette(sn_palette_for_format(Int64(version)))
     }
 
+    /// Creates a palette from the C library's table.
     init(_ value: sn_palette) {
         inks = withUnsafePointer(to: value.inks) { table in
             table.withMemoryRebound(to: sn_ink.self, capacity: 256) { pointer in
@@ -71,6 +79,7 @@ public struct SNPalette: Sendable, Hashable {
         }
     }
 
+    /// The palette as the C library's table.
     var cPalette: sn_palette {
         var result = sn_palette()
         withUnsafeMutablePointer(to: &result.inks) { table in

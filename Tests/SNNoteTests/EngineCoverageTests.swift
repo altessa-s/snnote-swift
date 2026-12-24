@@ -14,6 +14,7 @@ import Testing
 
 // MARK: - The compressed stroke log
 
+/// An LZ4-compressed stroke log parses to the same strokes as a plain one.
 @Test func aCompressedLogReadsLikeAPlainOne() throws {
     let records = (1...5).map { NoteBuilder.strokeRecord(id: Int32($0)) }
     let file = NoteBuilder.onePage(strokeLog: NoteBuilder.strokeLog(records))
@@ -65,8 +66,10 @@ import Testing
 
 /// Ink carries style 0 and no fields, on every device and format.
 @Test func inkCarriesNoStyle() throws {
-    for file in ["blank-n5-20230015-manta.note", "turkish-a6x-20230015-handwriting-erase.note",
-                 "stroke-n5-20260016-isolation-tools-colors-widths.note"] {
+    for file in [
+        "blank-n5-20230015-manta.note", "turkish-a6x-20230015-handwriting-erase.note",
+        "stroke-n5-20260016-isolation-tools-colors-widths.note",
+    ] {
         let ink = try Corpus.notebook(file).pages[0].strokes.filter { $0.kind == .freehand }
         #expect(ink.allSatisfy { $0.style == 0 && $0.category == .ordinary && $0.attributes.isEmpty }, "\(file)")
     }
@@ -120,9 +123,10 @@ import Testing
         ("PAGE1", String(named)), ("PAGE2", String(measured)), ("PAGE3", String(own)),
     ])
     let notebook = try SNParser.parse(file)
-    #expect(notebook.pages.map(\.size) == [
-        CGSize(width: 1920, height: 2560), CGSize(width: 1920, height: 2560), CGSize(width: 1404, height: 1872),
-    ])
+    #expect(
+        notebook.pages.map(\.size) == [
+            CGSize(width: 1920, height: 2560), CGSize(width: 1920, height: 2560), CGSize(width: 1404, height: 1872),
+        ])
     #expect(try notebook.pages[1].raster().width == 1920)
 }
 
@@ -141,11 +145,13 @@ import Testing
     #expect(try bitmap.raster(width: 8, height: 6).gray.count == 48)
 }
 
+/// Encodes a grey JPEG of the given size.
 private func jpeg(width: Int, height: Int) throws -> Data {
-    let context = try #require(CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
-    ))
+    let context = try #require(
+        CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
     context.setFillColor(gray: 0.5, alpha: 1)
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     let image = try #require(context.makeImage())
@@ -158,6 +164,7 @@ private func jpeg(width: Int, height: Int) throws -> Data {
 
 // MARK: - Links
 
+/// Links carry their style number, timestamp and target page.
 @Test func linksCarryTheirStyleTimeAndTargetPage() throws {
     let links = try Corpus.notebook("link-n6-3.26.40-partial-erase-3p.note").links
     #expect(links.map(\.style) == [20_000_000, 20_000_000, 20_000_000])
@@ -166,6 +173,7 @@ private func jpeg(width: Int, height: Int) throws -> Data {
     #expect(links[2].targetPageNumber == nil)
 }
 
+/// A JPEG whose size is not the sheet's is refused with both sizes in the message.
 @Test func aJPEGSizeMismatchIdentifiesTheImage() throws {
     let bitmap = try SNBitmap(encoding: .jpeg, data: jpeg(width: 8, height: 6))
     #expect(throws: SNParseError.malformed("JPEG bitmap is 8×6, the sheet is 6×8")) {
@@ -173,14 +181,16 @@ private func jpeg(width: Int, height: Int) throws -> Data {
     }
 }
 
+/// A text box built from a record with unreadable numbers keeps the geometry the parser read.
 @Test(arguments: ["nan", "1e999", "0x1p3"])
 func rebuildingATextBoxKeepsTheParsedGeometry(invalid: String) throws {
     var fields = Array(repeating: "none", count: 11)
     fields[4] = "\(invalid),1,2,3"
     fields[10] = invalid
     let record = NoteBuilder.strokeRecord(style: 5_000_000, fields: fields)
-    let page = try #require(try SNParser.parse(NoteBuilder.onePage(strokeLog: NoteBuilder.strokeLog([record])))
-        .pages.first)
+    let page = try #require(
+        try SNParser.parse(NoteBuilder.onePage(strokeLog: NoteBuilder.strokeLog([record])))
+            .pages.first)
     let stroke = try #require(page.strokes.first)
     let rebuilt = try #require(SNTextBox(stroke: stroke))
 

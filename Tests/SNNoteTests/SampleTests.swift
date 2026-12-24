@@ -9,28 +9,32 @@ import Testing
 
 // Notebooks made to hold one feature each (`Fixtures/samples`).
 
+/// The sample with text boxes and links.
 private let textBoxesAndLinks = "textbox-links-n6-20260016.note"
 
 /// Three Cyrillic text boxes retain their font path, sizes and positions.
 @Test func textBoxesCarryTheirTextFontAndPlace() throws {
     let page = try Samples.notebook(textBoxesAndLinks).pages[0]
     let boxes = page.textBoxes
-    #expect(boxes.map(\.text) == [
-        "Проверка текстового блока",
-        "Проверка текстового блока 2, другой размер",
-        "Еще один текстовый блок",
-    ])
+    #expect(
+        boxes.map(\.text) == [
+            "Проверка текстового блока",
+            "Проверка текстового блока 2, другой размер",
+            "Еще один текстовый блок",
+        ])
     #expect(boxes.map(\.fontSize) == [48, 68, 40])
-    #expect(boxes.map(\.fontPath) == [
-        "/system/fonts/Sample.ttf",
-        "/system/fonts/Sample.ttf",
-        "/system/fonts/Sample.ttf",
-    ])
-    #expect(boxes.map(\.rect) == [
-        CGRect(x: 136, y: 372, width: 1244, height: 64),
-        CGRect(x: 114, y: 745, width: 1234, height: 154),
-        CGRect(x: 132, y: 1013, width: 1197, height: 52),
-    ])
+    #expect(
+        boxes.map(\.fontPath) == [
+            "/system/fonts/Sample.ttf",
+            "/system/fonts/Sample.ttf",
+            "/system/fonts/Sample.ttf",
+        ])
+    #expect(
+        boxes.map(\.rect) == [
+            CGRect(x: 136, y: 372, width: 1244, height: 64),
+            CGRect(x: 114, y: 745, width: 1234, height: 154),
+            CGRect(x: 132, y: 1013, width: 1197, height: 52),
+        ])
     // The page fences the boxes off from the pen, in the same rectangles.
     #expect(page.disabledAreas == boxes.map(\.rect))
     // A text box's frame is not ink.
@@ -80,6 +84,7 @@ private let textBoxesAndLinks = "textbox-links-n6-20260016.note"
     for url in try Samples.files() {
         let notebook = try SNParser.parse(Data(contentsOf: url))
         #expect(notebook.skippedPages == 0, "\(url.lastPathComponent)")
+
         for page in notebook.pages {
             #expect(page.skippedStrokes == 0)
             #expect(page.strokes.allSatisfy { $0.style != nil })
@@ -88,6 +93,7 @@ private let textBoxesAndLinks = "textbox-links-n6-20260016.note"
     }
 }
 
+/// The sample with picture links and a cover.
 private let pictureLinksCover = "picture-links-cover-n6-20260016.note"
 
 /// A link to a document, a link over a text box, a tag with no region, and a
@@ -122,6 +128,7 @@ private let pictureLinksCover = "picture-links-cover-n6-20260016.note"
     for name in [textBoxesAndLinks, pictureLinksCover] {
         let notebook = try Samples.notebook(name)
         #expect(notebook.links.count == 2, "\(name)")
+
         for link in notebook.links {
             let records = notebook.pages[link.pageNumber - 1].strokes.filter { $0.category == .link }
             let record = try #require(records.first { $0.attributes.count > 9 && $0.attributes[3] == link.timestamp })
@@ -139,6 +146,7 @@ private let pictureLinksCover = "picture-links-cover-n6-20260016.note"
     }
 }
 
+/// The sample with three drawing layers in different states.
 private let layersDense = "layers-dense-n6-20260016.note"
 
 /// Three drawing layers: layer 1 shown, layer 2 hidden, layer 3 deleted. The
@@ -154,7 +162,18 @@ private let layersDense = "layers-dense-n6-20260016.note"
     let hidden = try #require(page.layer(.layer2))
     #expect(!hidden.isStacked)
     #expect(!hidden.isVisible)
-    #expect(hidden.bitmap != nil)
+    // The hidden layer's bitmap is still a full page of the tablet's RLE,
+    // and decoding it gives its six strokes' ink on a transparent ground.
+    let bitmap = try #require(hidden.bitmap)
+    #expect(bitmap.encoding == .rattaRLE)
+    // The size is the page's own, as the file declares it, not a number
+    // chosen here; the layer is decoded at it.
+    #expect(page.size == CGSize(width: 1404, height: 1872))
+    let ink = try bitmap.raster(width: Int(page.size.width), height: Int(page.size.height))
+    #expect(ink.pixel(x: 0, y: 0)?.alpha == 0)
+    #expect(ink.pixel(x: 1040, y: 1170)?.gray == 207)
+    #expect(ink.pixel(x: 1040, y: 1170)?.alpha == 255)
+    #expect(ink.alpha.filter { $0 > 0 }.count == 21472)
     #expect(page.layer(.layer1)?.isVisible == true)
 
     // Its strokes are in the log and not on the page.
@@ -208,6 +227,7 @@ private let layersDense = "layers-dense-n6-20260016.note"
     // scale, the page centred — the same mapping for every line.
     let pairs = marks.flatMap { zip($0.documentRects, $0.rects) }
     let scale = pairs[0].1.width / pairs[0].0.width
+
     for (document, sheet) in pairs {
         #expect(abs(sheet.minX - document.minX * scale) < 2)
         #expect(abs(sheet.maxY - (document.maxY * scale + 26)) < 2)
@@ -243,6 +263,7 @@ private let layersDense = "layers-dense-n6-20260016.note"
 @Test func framesAreBoxedByTheirCorners() throws {
     let notebook = try Samples.notebook(textBoxesAndLinks)
     let page = notebook.pages[0]
+
     for box in page.textBoxes {
         let frame = try #require(page.strokes.first { $0.id == box.id })
         #expect(abs(frame.bounds.minX - box.rect.minX) <= 1)
@@ -250,6 +271,7 @@ private let layersDense = "layers-dense-n6-20260016.note"
         #expect(abs(frame.bounds.width - box.rect.width) <= 2)
         #expect(abs(frame.bounds.height - box.rect.height) <= 2)
     }
+
     let heading = try #require(page.strokes.first { $0.kind == .headingBox })
     let title = try #require(notebook.titles.first)
     #expect(abs(heading.bounds.minX - title.rect.minX) <= 2)

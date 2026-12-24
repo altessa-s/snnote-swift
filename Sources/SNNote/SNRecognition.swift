@@ -14,8 +14,10 @@ import Foundation
 /// carries an empty list, which is a different answer from no recognition at
 /// all (`SNPage.recognition == nil`).
 public struct SNRecognition: Sendable, Hashable {
+    /// The recognised blocks, in the engine's order.
     public let elements: [Element]
 
+    /// Creates a result from its elements.
     public init(elements: [Element]) {
         self.elements = elements
     }
@@ -34,8 +36,10 @@ public struct SNRecognition: Sendable, Hashable {
         /// The recognised text, line breaks included. `nil` for an element
         /// that is not text.
         public let label: String?
+        /// The element's words and separators, in reading order.
         public let words: [Word]
 
+        /// Creates an element from its parts.
         public init(kind: String, label: String?, words: [Word]) {
             self.kind = kind
             self.label = label
@@ -46,12 +50,14 @@ public struct SNRecognition: Sendable, Hashable {
     /// One word, or one separator: the engine writes the spaces and line
     /// breaks between words as words of their own, without a box.
     public struct Word: Sendable, Hashable {
+        /// The word's text, or the separator it stands for.
         public let label: String
         /// Where the word sits on the page, in millimetres from its top-left
         /// corner — the engine's unit, not the page's pixels. `nil` on a
         /// separator.
         public let box: CGRect?
 
+        /// Creates a word from its text and box.
         public init(label: String, box: CGRect?) {
             self.label = label
             self.box = box

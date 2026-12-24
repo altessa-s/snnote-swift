@@ -18,15 +18,20 @@ public struct SNStroke: Sendable, Hashable {
     /// The stroke's number on its page (`m_trailNumInPage`), counting from 1.
     /// Numbers a later edit superseded are simply absent.
     public let id: Int32
+    /// The tool the record was made with.
     public let pen: SNPen
+    /// The stored colour.
     public let color: SNInkColor
     /// The width the tool was set to, in hundredths of a page pixel: `400` is a
     /// four-pixel line. The setting, not always the ink: the calligraphy pen
     /// lays down far less than its width, the older ink pen far more — the
     /// outline in `contour` is what the tablet actually filled.
     public let thickness: UInt32
+    /// The record's shape, from its stored type name.
     public let kind: Kind
+    /// What the record's own classification says it is.
     public let role: Role
+    /// Whether the tablet still draws the record.
     public let status: Status
     /// The operation that produced the record (`m_copy`): eraser and lasso
     /// tools and what a selection did. A number to look at, not to decide by —
@@ -63,6 +68,7 @@ public struct SNStroke: Sendable, Hashable {
     /// on ink.
     public let attributes: [String]
 
+    /// What the record's style number says it carries: ink, a heading, a link or a text box.
     public let category: Category
 
     /// Whether the tablet draws this record on the page.
@@ -73,9 +79,12 @@ public struct SNStroke: Sendable, Hashable {
     public let isDrawn: Bool
 }
 
+/// Classification and drawing rules for a stroke record.
 extension SNStroke {
+    /// Maps a record's style number to its category.
     private static func category(for style: UInt32?) -> Category {
         guard let style, style != 0 else { return .ordinary }
+
         switch style {
         case 1_000_000...1_255_255: return .heading
         case 5_000_000...5_002_000: return .textBox
@@ -86,14 +95,20 @@ extension SNStroke {
         }
     }
 
-    private static func isDrawn(status: Status, role: Role, kind: Kind, color: SNInkColor,
-                                category: Category, pen: SNPen) -> Bool {
+    /// Whether the tablet draws the record as ink, from its status, role, kind, colour, category and pen.
+    private static func isDrawn(
+        status: Status, role: Role, kind: Kind, color: SNInkColor,
+        category: Category, pen: SNPen
+    ) -> Bool {
         guard status.rawValue >= 0 else { return false }
+
         switch role {
         case .eraser, .lasso: return false
         case .ink, .derived, .other: break
         }
+
         if kind == .frame || color == .eraser { return false }
+
         // A text box's text is in the layer's bitmap, drawn by the tablet from
         // the record's fields; the record's own geometry is not ink. Nor is a
         // link's, of whatever kind.
@@ -101,12 +116,14 @@ extension SNStroke {
         case .textBox, .link, .pictureLink, .textLink: return false
         case .ordinary, .heading, .other: break
         }
+
         switch pen {
         case .eraser, .lasso, .eraserSelect: return false
         default: return pen.rawValue != -3
         }
     }
 
+    /// Creates a stroke from its record fields.
     public init(
         id: Int32,
         pen: SNPen,
@@ -151,6 +168,7 @@ public struct SNStrokePoint: Sendable, Hashable {
     /// The pen's pressure as the digitiser reported it, unscaled.
     public let pressure: UInt16
 
+    /// Creates a point from its position and pressure.
     public init(position: CGPoint, pressure: UInt16) {
         self.position = position
         self.pressure = pressure

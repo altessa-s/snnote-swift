@@ -29,6 +29,7 @@ import Testing
 @Test func aHeadingsRectIsItsBoxRecord() throws {
     let notebook = try Corpus.notebook("heading-n5-20260016-backgrounds-marker.note")
     let boxes = notebook.pages[1].strokes.filter { $0.kind == .headingBox }
+
     for title in notebook.titles {
         let matched = boxes.contains { box in
             let corners = box.points.map(\.position)
@@ -45,6 +46,7 @@ import Testing
     }
 }
 
+/// Keywords carry their page and the text the tablet read in them.
 @Test func keywordsCarryTheirText() throws {
     let old = try Corpus.notebook("test-a5x-20220011-old-pen-ids.note").keywords
     #expect(old.map(\.text) == ["dummy", "Different"])
@@ -57,6 +59,7 @@ import Testing
     #expect(tags.map(\.pageNumber) == [3, 3, 3])
 }
 
+/// Links carry their page, kind and the page they point at.
 @Test func linksPointAtTheirTargets() throws {
     let notebook = try Corpus.notebook("link-n6-3.26.40-partial-erase-3p.note")
     #expect(notebook.links.count == 3)
@@ -80,6 +83,7 @@ import Testing
     #expect(notebook.fileID == link.targetFileID)
 }
 
+/// A page's recognition result decodes to its text and word boxes.
 @Test func recognitionIsReadOutOfThePage() throws {
     let page = try Corpus.notebook("blank-a6x-3.15.27-shapes-rtr.note").pages[0]
     let recognition = try #require(page.recognition)

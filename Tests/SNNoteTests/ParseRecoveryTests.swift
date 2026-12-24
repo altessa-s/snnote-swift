@@ -10,6 +10,7 @@ import Testing
 // or whose map of itself is gone, is an error; anything smaller costs only the
 // part that would not read, and is counted.
 
+/// Input that is not a notebook is refused with the start of what it was.
 @Test func bytesThatAreNotANotebookAreNamed() {
     #expect(throws: SNParseError.unsupportedFormat("%PDF-1.7????????????????")) {
         try SNParser.parse(Data("%PDF-1.7".utf8) + Data(count: 40))
@@ -22,6 +23,7 @@ import Testing
     #expect(throws: SNParseError.unsupportedFormat("")) { try SNParser.parse(Data()) }
 }
 
+/// A signature whose version is not all decimal digits is refused.
 @Test(arguments: ["+0230015", "-0230015"])
 func aVersionContainsOnlyDecimalDigits(version: String) {
     let signature = "noteSN_FILE_VER_" + version
@@ -32,12 +34,14 @@ func aVersionContainsOnlyDecimalDigits(version: String) {
     #expect(throws: SNParseError.unsupportedFormat(signature)) { try SNParser.parse(file) }
 }
 
+/// A footer address past the end of the file is an error.
 @Test func aFooterAddressOutsideTheFileIsAnError() {
     var file = NoteBuilder.onePage(strokeLog: nil)
     file.replaceSubrange((file.count - 4)..<file.count, with: le32(UInt32(file.count + 100)))
     #expect(throws: SNParseError.self) { try SNParser.parse(file) }
 }
 
+/// A file cut off inside its blocks is an error.
 @Test func aFileCutShortIsAnError() {
     let file = NoteBuilder.onePage(strokeLog: nil)
     #expect(throws: SNParseError.self) { try SNParser.parse(file.prefix(30)) }
@@ -130,15 +134,19 @@ func aVersionContainsOnlyDecimalDigits(version: String) {
 func mutatedFilesThrowOrParseButNeverTrap(file: String) throws {
     let original = try Data(contentsOf: Corpus.url(file))
     var generator = SplitMix64(seed: 0x5EED)
+
     for round in 0..<60 {
         var mutated = original
+
         for _ in 0..<(1 + round % 8) {
             let index = Int(generator.next() % UInt64(mutated.count))
             mutated[index] = UInt8(truncatingIfNeeded: generator.next())
         }
+
         if round.isMultiple(of: 10) {
             mutated = mutated.prefix(Int(generator.next() % UInt64(mutated.count)))
         }
+
         _ = try? SNParser.parse(mutated)
     }
 }
@@ -147,12 +155,15 @@ func mutatedFilesThrowOrParseButNeverTrap(file: String) throws {
 @Test func mutatedBitmapsThrowOrDecodeButNeverTrap() throws {
     let template = try #require(Corpus.notebook("color-n6-20230015-unknown-palette.note").templates["style_task_list"])
     var generator = SplitMix64(seed: 0xB17)
+
     for round in 0..<300 {
         var bytes = template.data.prefix(64 + round)
+
         for _ in 0..<(1 + round % 4) {
             let index = bytes.startIndex + Int(generator.next() % UInt64(bytes.count))
             bytes[index] = UInt8(truncatingIfNeeded: generator.next())
         }
+
         let bitmap = SNBitmap(encoding: .rattaRLE, data: Data(bytes))
         _ = try? bitmap.raster(width: 97, height: 83, palette: .current)
         _ = try? SNBitmap(encoding: .png, data: Data(bytes)).raster(width: 97, height: 83)
@@ -162,12 +173,15 @@ func mutatedFilesThrowOrParseButNeverTrap(file: String) throws {
 /// A small deterministic generator: the same mutations every run, so a
 /// failure is reproducible.
 private struct SplitMix64 {
+    /// The generator's position in its sequence.
     private var state: UInt64
 
+    /// Creates a generator from its seed.
     init(seed: UInt64) {
         state = seed
     }
 
+    /// The next 64 bits of the sequence.
     mutating func next() -> UInt64 {
         state &+= 0x9E37_79B9_7F4A_7C15
         var z = state
@@ -224,6 +238,7 @@ private struct SplitMix64 {
     #expect(SNHighlight(pageNumber: 1, kind: 1, rects: []).kind == 1)
 }
 
+/// A heading, keyword or link whose footer entry has no usable address is left out, and the ones that have one are kept.
 @Test func missingAnnotationAddressesDoNotCreateAnnotations() throws {
     var builder = NoteBuilder()
     let header = builder.append(tags: [("APPLY_EQUIPMENT", "N6")])

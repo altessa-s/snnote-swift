@@ -34,7 +34,9 @@ public enum SNNoteLog {
     /// `@unknown default`.
     @frozen
     public enum Level: Sendable {
+        /// A diagnostic about input the parser read past.
         case debug
+        /// A fault the parser reports before it throws.
         case error
     }
 
@@ -45,31 +47,36 @@ public enum SNNoteLog {
     /// Name the sink for this process. Once, at its start, from the
     /// composition root; a later call replaces the earlier one.
     public static func install(_ sink: @escaping Sink) {
-        replaceSink(with: sink)
+        replace(with: sink)
     }
 
     /// Go back to silence. For a test that installed a sink and must not leave
     /// it behind for the next one.
     public static func silence() {
-        replaceSink(with: nil)
+        replace(with: nil)
     }
 
-    private static func replaceSink(with sink: Sink?) {
+    /// Swaps the installed sink and tells the C library to log through it, or to go silent when the sink is `nil`.
+    private static func replace(with sink: Sink?) {
         var previous = sink
         installed.withLock { current in
             swap(&current, &previous)
+
             if current == nil {
                 sn_log_silence()
             } else {
-                sn_log_install({ level, message, _ in
-                    guard let message, let sink = SNNoteLog.installed.withLock({ $0 }) else { return }
-                    sink(level == SN_LOG_ERROR ? .error : .debug, String(cString: message))
-                }, nil)
+                sn_log_install(
+                    { level, message, _ in
+                        guard let message, let sink = SNNoteLog.installed.withLock({ $0 }) else { return }
+
+                        sink(level == SN_LOG_ERROR ? .error : .debug, String(cString: message))
+                    }, nil)
             }
         }
         // Releasing a captured object can call back into logging from its deinitializer.
         withExtendedLifetime(previous) {}
     }
 
+    /// The sink in force, guarded for the threads that parse.
     private static let installed = Mutex<Sink?>(nil)
 }

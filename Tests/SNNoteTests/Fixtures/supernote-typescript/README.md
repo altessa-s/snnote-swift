@@ -2,9 +2,9 @@
 
 These notebooks and mark files come from Brandon Philips’s supernote-typescript project and retain its [Apache License 2.0](LICENSE). The corpus includes the imported background in the Moonchild notebook and the embedded artwork in the sticker notebook. [Upstream input directory](https://github.com/philips/supernote-typescript/tree/52dde1ecb0735d76df56e33226e80045339feb06/tests/input).
 
-Upstream renamed the fixtures to describe their purpose, device and format. The table gives their earlier names under `tests/input/`. At the imported revision all 27 local basenames and file contents match upstream. [Upstream rename](https://github.com/philips/supernote-typescript/commit/49c3e5c525ed8a0127ab051764d98d92b1019686).
+The table gives each fixture's filename under `tests/input/` at the imported revision, where the file contents match.
 
-| Current filename | Earlier filename | SHA-256 |
+| Filename | Upstream filename | SHA-256 |
 |---|---|---|
 | `blank-a6x-3.15.27-shapes-rtr.note` | `nomad-3.15.27-blank-shapes-and-RTR.note` | `b195040f210f59a668e37c1489df6841cd0467473a69e856c83aee3ab63333ee` |
 | `blank-a6x-3.15.27-two-pages.note` | `nomad-3.15.27-blank-2p.note` | `0313ceeccaa937752c1df793e383f7631ef6eff9afd5781f07deeb32e8dd4be9` |

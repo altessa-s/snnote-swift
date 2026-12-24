@@ -14,14 +14,15 @@ excluded:
   - SNNote.xcodeproj
 
 disabled_rules:
-  # Size and complexity. A reverse-engineered binary format is long because the
-  # thing it describes is long: the parser walks a container, a stroke record
-  # and a footer, and each walk is one function with the format's branches in
-  # it. A rule that fires on deliberate work trains people to read past it.
+  # Layout belongs to `swift format`, which puts the opening brace of a statement
+  # or signature that runs over several lines on a line of its own.
+  - opening_brace
+  # Size. A reverse-engineered binary format is long because the thing it
+  # describes is long: the parser walks a container, a stroke record and a
+  # footer. A rule that fires on deliberate work trains people to read past it.
+  # Function length and complexity stay on, at the ceilings below.
   - file_length
   - type_body_length
-  - function_body_length
-  - cyclomatic_complexity
   - function_parameter_count
   - nesting
 
@@ -58,6 +59,16 @@ opt_in_rules:
   - unavailable_function
   - unowned_variable_capture
   - yoda_condition
+
+# Ceilings shared with the sibling packages: a function past a hundred lines
+# or twenty branches is new work, and is looked at.
+function_body_length:
+  warning: 100
+  error: 200
+
+cyclomatic_complexity:
+  warning: 20
+  error: 40
 
 # `x`, `y`, `a`, `b` — coordinates and the two sides of an `==`.
 identifier_name:

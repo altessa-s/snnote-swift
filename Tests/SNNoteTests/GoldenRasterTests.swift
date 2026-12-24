@@ -17,11 +17,13 @@ import Testing
 //
 // Copy only the entries for the changed fixtures into `golden` below.
 
+/// A short SHA-256 of a raster's grey plane.
 private func digest(_ raster: SNRaster) -> String {
     let hash = SHA256.hash(data: Data(raster.gray))
     return hash.prefix(12).map { String(format: "%02x", $0) }.joined()
 }
 
+/// The notebooks of the corpus and of the package's own samples.
 private func fixtureFiles() throws -> [URL] {
     try Corpus.files().filter { $0.pathExtension == "note" } + Samples.files()
 }
@@ -31,9 +33,11 @@ private func fixtureFiles() throws -> [URL] {
 func everyPageDecodesToTheCheckedPixels(_ url: URL) throws {
     let notebook = try SNParser.parse(Data(contentsOf: url))
     let record = ProcessInfo.processInfo.environment["SNNOTE_RECORD_GOLDEN"] == "1"
+
     for page in notebook.pages {
         let name = "\(url.lastPathComponent)#\(page.number)"
         let actual = digest(try page.raster())
+
         if record {
             print("    \"\(name)\": \"\(actual)\",")
         } else {
@@ -50,6 +54,7 @@ func everyPageDecodesToTheCheckedPixels(_ url: URL) throws {
     #expect(Set(golden.keys) == Set(names))
 }
 
+/// The expected digest of each page's raster, by `file#page`.
 private let golden: [String: String] = [
     "blank-a6x-3.15.27-shapes-rtr.note#1": "d2e4feddd0b30805e3bd7d56",
     "blank-a6x-3.15.27-two-pages.note#1": "79779a283e0797f9a43f3b10",

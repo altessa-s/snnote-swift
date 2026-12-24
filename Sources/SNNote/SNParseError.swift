@@ -28,20 +28,21 @@ public enum SNParseError: Error, Sendable, Equatable {
     case malformed(String)
 }
 
-// Equality spelled out rather than synthesised.
-//
-// `@frozen` lets a consumer compare two values through the witness the
-// compiler derives — and that witness is internal, so it is absent from this
-// module's symbol table when SNNote is linked as a binary framework. The
-// reference resolves in a release build, where the comparison is inlined, and
-// fails to link in a debug one. An explicit `==` puts it behind an exported
-// symbol.
+/// Equality spelled out rather than synthesised.
+///
+/// `@frozen` lets a consumer compare two values through the witness the
+/// compiler derives — and that witness is internal, so it is absent from this
+/// module's symbol table when SNNote is linked as a binary framework. The
+/// reference resolves in a release build, where the comparison is inlined, and
+/// fails to link in a debug one. An explicit `==` puts it behind an exported
+/// symbol.
 extension SNParseError {
+    /// Whether two errors are the same case with the same payload.
     public static func == (a: SNParseError, b: SNParseError) -> Bool {
         switch (a, b) {
-        case let (.unsupportedFormat(x), .unsupportedFormat(y)): x == y
+        case (.unsupportedFormat(let x), .unsupportedFormat(let y)): x == y
         case (.unexpectedEndOfData, .unexpectedEndOfData): true
-        case let (.malformed(x), .malformed(y)): x == y
+        case (.malformed(let x), .malformed(let y)): x == y
         default: false
         }
     }
